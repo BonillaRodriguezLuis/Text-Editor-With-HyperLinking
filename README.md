@@ -14,3 +14,4 @@ The following features from our system scope are scheduled for upcoming developm
   * **Documents**: `.pdf`, `.txt`
   * **Video/Audio Media**: `.mp4`, `.mkv`
   * **Images**: `.png`, `.jpg`, `.jpeg`
+* **UI Refinement**: Replace raw Unicode and emoji interface icons with scalable vector graphics (SVGs) to guarantee consistent cross-platform rendering across Windows, macOS, and Linux distributions.
