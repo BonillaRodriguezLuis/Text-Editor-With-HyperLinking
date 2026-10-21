@@ -7,6 +7,10 @@ import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import { Markdown } from "tiptap-markdown";
 import { NoteDocument, NoteObserver, SaveStatus } from "../models/NoteDocument";
+import { EditorStyles } from "./editor/EditorStyles";
+import { EditorHeader } from "./editor/EditorHeader";
+import { EditorToolbar } from "./editor/EditorToolbar";
+import { EditorContextMenu } from "./editor/EditorContextMenu";
 
 import "@tiptap/core";
 
@@ -18,6 +22,9 @@ declare module "@tiptap/core" {
   }
 }
 
+/**
+ * Global application settings interface shared across Views.
+ */
 export interface AppSettings {
   theme: "dark" | "light" | "custom";
   customCss?: string;
@@ -32,6 +39,10 @@ interface MarkdownEditorPaneProps {
   settings?: AppSettings;
 }
 
+/**
+ * Helper to parse hex (with optional 8-digit alpha) or rgb/rgba color strings
+ * into a standard 6-digit hex string and 0-100 opacity percentage.
+ */
 const parseColor = (colorStr: string | undefined | null, defaultHex: string): { hex: string; opacity: number } => {
   if (!colorStr) return { hex: defaultHex, opacity: 100 };
   if (colorStr.startsWith("#")) {
@@ -45,9 +56,9 @@ const parseColor = (colorStr: string | undefined | null, defaultHex: string): { 
   if (colorStr.startsWith("rgb")) {
     const match = colorStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
     if (match) {
-      const r = parseInt(match[1]).toString(16).padStart(2, '0');
-      const g = parseInt(match[2]).toString(16).padStart(2, '0');
-      const b = parseInt(match[3]).toString(16).padStart(2, '0');
+      const r = parseInt(match[1]).toString(16).padStart(2, "0");
+      const g = parseInt(match[2]).toString(16).padStart(2, "0");
+      const b = parseInt(match[3]).toString(16).padStart(2, "0");
       const a = match[4] ? Math.round(parseFloat(match[4]) * 100) : 100;
       return { hex: `#${r}${g}${b}`, opacity: a };
     }
@@ -61,6 +72,12 @@ const defaultSettings: AppSettings = {
   showActionClarifier: true,
 };
 
+/**
+ * [MVC View] MarkdownEditorPane
+ * Renders the active NoteDocument inside either a rich-text TipTap Markdown surface
+ * or a raw plain-text/Markdown source textarea. Implements NoteObserver to stay
+ * synchronized with disk flushes and external updates.
+ */
 export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
   note,
   onConvertToMd,
@@ -86,14 +103,14 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clarifierTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  
+
   const isInternalUpdate = useRef<boolean>(false);
 
   const filePath = note.getFilePath();
   const isTxt = filePath.toLowerCase().endsWith(".txt");
 
   const isLight = settings.theme === "light";
-  const themeVars = settings.theme === "custom" ? {} : {
+  const themeVars = settings.theme === "custom" ? {} : ({
     "--bg-color": isLight ? "#ffffff" : "#1e1e1e",
     "--text-color": isLight ? "#24292e" : "#d4d4d4",
     "--toolbar-bg": isLight ? "#f3f3f3" : "#252526",
@@ -104,9 +121,12 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
     "--btn-active-text": "#ffffff",
     "--btn-text": isLight ? "#24292e" : "#cccccc",
     "--editor-line-spacing": lineSpacing,
-    "--editor-font-size": fontSize 
-  } as React.CSSProperties;
+    "--editor-font-size": fontSize,
+  } as React.CSSProperties);
 
+  /**
+   * Executes a formatting command and optionally shows a bottom toast clarifier.
+   */
   const runAction = (actionName: string, actionFn: () => void) => {
     actionFn();
     if (settings.showActionClarifier) {
@@ -135,15 +155,17 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
           event.preventDefault();
           setContextMenu({ x: event.clientX, y: event.clientY, show: true });
           return true;
-        }
-      }
+        },
+      },
     },
     onUpdate: ({ editor }) => {
       isInternalUpdate.current = true;
       const md = editor.storage.markdown.getMarkdown();
       note.updateContent(md);
       setContent(md);
-      setTimeout(() => { isInternalUpdate.current = false; }, 50);
+      setTimeout(() => {
+        isInternalUpdate.current = false;
+      }, 50);
     },
     onSelectionUpdate: ({ editor }) => {
       if (editor.isActive("heading", { level: 1 })) setActiveFormatLabel("Heading 1");
@@ -167,12 +189,14 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
     },
   });
 
+  // Dismiss custom right-click context menu on any global click
   useEffect(() => {
     const handleGlobalClick = () => setContextMenu((prev) => ({ ...prev, show: false }));
     document.addEventListener("click", handleGlobalClick);
     return () => document.removeEventListener("click", handleGlobalClick);
   }, []);
 
+  // Observer Pattern: Subscribe to NoteDocument changes and auto-save status updates
   useEffect(() => {
     if (editor && editor.storage.markdown.getMarkdown() !== note.getContent()) {
       editor.commands.setContent(note.getContent());
@@ -182,7 +206,7 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
       onNoteUpdated: (updatedContent: string, updatedStatus: SaveStatus) => {
         setContent(updatedContent);
         setStatus(updatedStatus);
-        
+
         if (!isInternalUpdate.current && editor && editor.storage.markdown.getMarkdown() !== updatedContent) {
           editor.commands.setContent(updatedContent);
         }
@@ -199,7 +223,9 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
     if (val === "p") {
       runAction("Paragraph", () => editor.chain().focus().setParagraph().run());
     } else {
-      runAction(`Heading ${val}`, () => editor.chain().focus().toggleHeading({ level: parseInt(val, 10) as any }).run());
+      runAction(`Heading ${val}`, () =>
+        editor.chain().focus().toggleHeading({ level: parseInt(val, 10) as 1 | 2 | 3 | 4 | 5 | 6 }).run()
+      );
     }
   };
 
@@ -207,13 +233,13 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
     setActiveHighlight(hex);
     setHighlightOpacity(opacity);
     if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
-    
+
     highlightTimeoutRef.current = setTimeout(() => {
       if (!editor) return;
       if (opacity === 0) {
         runAction("Cleared Highlight", () => editor.chain().focus().unsetHighlight().run());
       } else {
-        const alphaHex = Math.round((opacity / 100) * 255).toString(16).padStart(2, '0');
+        const alphaHex = Math.round((opacity / 100) * 255).toString(16).padStart(2, "0");
         const finalColor = opacity === 100 ? hex : `${hex}${alphaHex}`;
         runAction("Highlight Text", () => editor.chain().focus().setHighlight({ color: finalColor }).run());
       }
@@ -230,106 +256,49 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%", minWidth: 0, overflow: "hidden", boxSizing: "border-box", ...themeVars }}>
-      
+      <EditorStyles />
+
       {/* Action Clarifier Toast Popup */}
       {actionClarifier && (
-        <div style={{
-          position: "fixed",
-          bottom: "30px",
-          left: "50%",
-          transform: "translateX(-50%)",
-          backgroundColor: "var(--btn-active)",
-          color: "var(--btn-active-text)",
-          padding: "8px 24px",
-          borderRadius: "20px",
-          zIndex: 10000,
-          boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
-          fontWeight: 600,
-          fontSize: "14px",
-          pointerEvents: "none",
-          animation: "fadeInOut 1.5s ease-in-out forwards"
-        }}>
+        <div
+          style={{
+            position: "fixed",
+            bottom: "30px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            backgroundColor: "var(--btn-active)",
+            color: "var(--btn-active-text)",
+            padding: "8px 24px",
+            borderRadius: "20px",
+            zIndex: 10000,
+            boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+            fontWeight: 600,
+            fontSize: "14px",
+            pointerEvents: "none",
+            animation: "fadeInOut 1.5s ease-in-out forwards",
+          }}
+        >
           {actionClarifier}
         </div>
       )}
 
-      {/* Editor Context Menu Overlays */}
+      {/* Right-Click Context Menu Overlay */}
       {contextMenu.show && editor && (
-        settings.useRadialMenu ? (
-          <div style={{ position: "fixed", top: contextMenu.y, left: contextMenu.x, zIndex: 9999 }}>
-            <div 
-              style={{ position: "absolute", width: "16px", height: "16px", background: "var(--border-color)", borderRadius: "50%", transform: "translate(-50%, -50%)", cursor: "pointer", boxShadow: "0 2px 5px rgba(0,0,0,0.5)" }} 
-              onClick={() => setContextMenu({ ...contextMenu, show: false })}
-            />
-            {[
-              { label: "B", title: "Bold", action: () => runAction("Bold", () => editor.chain().focus().toggleBold().run()), active: editor.isActive("bold") },
-              { label: "I", title: "Italic", action: () => runAction("Italic", () => editor.chain().focus().toggleItalic().run()), active: editor.isActive("italic") },
-              { label: "S", title: "Strikethrough", action: () => runAction("Strikethrough", () => editor.chain().focus().toggleStrike().run()), active: editor.isActive("strike") },
-              { label: "T✕", title: "Clear Format", action: () => runAction("Clear Format", () => editor.chain().focus().unsetAllMarks().run()), active: false },
-            ].map((item, i) => {
-              const angle = (i / 6) * 2 * Math.PI - Math.PI / 2;
-              const x = Math.cos(angle) * 55;
-              const y = Math.sin(angle) * 55;
-              return (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); item.action(); }}
-                  style={{ ...getRadialBtnStyle(item.active), position: "absolute", transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` }}
-                  title={item.title}
-                >
-                  <b>{item.label}</b>
-                </button>
-              );
-            })}
-            
-            <div style={{ ...getRadialBtnStyle(false), position: "absolute", transform: `translate(calc(-50% + ${Math.cos((4/6)*2*Math.PI - Math.PI/2)*55}px), calc(-50% + ${Math.sin((4/6)*2*Math.PI - Math.PI/2)*55}px))` }} title="Text Color" onClick={(e) => e.stopPropagation()}>
-              <input type="color" value={activeColor} onChange={(e) => handleColorChange(e.target.value)} style={{ width: "24px", height: "24px", border: "none", cursor: "pointer", background: "none", padding: 0 }} />
-            </div>
-
-            <div style={{ ...getRadialBtnStyle(false), position: "absolute", transform: `translate(calc(-50% + ${Math.cos((5/6)*2*Math.PI - Math.PI/2)*55}px), calc(-50% + ${Math.sin((5/6)*2*Math.PI - Math.PI/2)*55}px))` }} title="Highlight Color" onClick={(e) => e.stopPropagation()}>
-              <input type="color" value={activeHighlight} onChange={(e) => handleHighlightChange(e.target.value, 100)} style={{ width: "24px", height: "24px", border: "none", cursor: "pointer", background: "none", padding: 0 }} />
-            </div>
-          </div>
-        ) : (
-          <div
-            style={{
-              position: "fixed",
-              top: contextMenu.y,
-              left: contextMenu.x,
-              zIndex: 9999,
-              backgroundColor: "var(--toolbar-bg)",
-              border: "1px solid var(--border-color)",
-              borderRadius: "6px",
-              padding: "6px",
-              display: "flex",
-              gap: "4px",
-              boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
-              alignItems: "center"
-            }}
-            onClick={(e) => e.stopPropagation()} 
-          >
-            <button type="button" onClick={() => runAction("Bold", () => editor.chain().focus().toggleBold().run())} style={getBtnStyle(editor.isActive("bold"))} title="Bold"><b>B</b></button>
-            <button type="button" onClick={() => runAction("Italic", () => editor.chain().focus().toggleItalic().run())} style={getBtnStyle(editor.isActive("italic"))} title="Italic"><i>I</i></button>
-            <button type="button" onClick={() => runAction("Strikethrough", () => editor.chain().focus().toggleStrike().run())} style={getBtnStyle(editor.isActive("strike"))} title="Strikethrough"><s>S</s></button>
-            <div style={toolbarDividerStyle} />
-            <button type="button" onClick={() => runAction("Inline Code", () => editor.chain().focus().toggleCode().run())} style={getBtnStyle(editor.isActive("code"))} title="Inline Code">`code`</button>
-            <div style={toolbarDividerStyle} />
-
-            <div style={{ display: "flex", alignItems: "center", gap: "2px", background: "var(--bg-color)", padding: "2px 4px", borderRadius: "3px" }} title="Text Color">
-              <input type="color" value={activeColor} onChange={(e) => handleColorChange(e.target.value)} style={{ width: "18px", height: "18px", border: "none", cursor: "pointer", background: "none", padding: 0 }} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "2px", background: "var(--bg-color)", padding: "2px 4px", borderRadius: "3px" }} title="Highlight Color">
-              <input type="color" value={activeHighlight} onChange={(e) => handleHighlightChange(e.target.value, 100)} style={{ width: "18px", height: "18px", border: "none", cursor: "pointer", background: "none", padding: 0 }} />
-            </div>
-
-            <div style={toolbarDividerStyle} />
-            <button type="button" onClick={() => runAction("Clear Format", () => editor.chain().focus().unsetAllMarks().run())} style={getBtnStyle(false)} title="Clear Format">T✕</button>
-          </div>
-        )
+        <EditorContextMenu
+          editor={editor}
+          x={contextMenu.x}
+          y={contextMenu.y}
+          useRadialMenu={settings.useRadialMenu}
+          activeColor={activeColor}
+          activeHighlight={activeHighlight}
+          onColorChange={handleColorChange}
+          onHighlightChange={handleHighlightChange}
+          onClose={() => setContextMenu({ ...contextMenu, show: false })}
+          runAction={runAction}
+        />
       )}
 
-      {/* Hidden File Input for Image Uploads */}
+      {/* Hidden File Input for Local Image Insertion */}
       <input
         type="file"
         accept=".png, .jpeg, .jpg"
@@ -342,457 +311,56 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
             reader.onload = (event: ProgressEvent<FileReader>) => {
               const target = event.target as FileReader;
               if (target?.result) {
-                runAction("Image Added", () => 
+                runAction("Image Added", () =>
                   editor.chain().focus().setImage({ src: target.result as string, alt: file.name }).run()
                 );
               }
             };
             reader.readAsDataURL(file);
           }
-          e.target.value = ""; 
+          e.target.value = "";
         }}
       />
 
-      <style>{`
-        @keyframes fadeInOut {
-          0% { opacity: 0; bottom: 20px; }
-          15% { opacity: 1; bottom: 30px; }
-          85% { opacity: 1; bottom: 30px; }
-          100% { opacity: 0; bottom: 40px; }
-        }
-        .editor-container {
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          background-color: var(--bg-color);
-          min-width: 0;
-          height: 100%;
-        }
-        .ProseMirror {
-          flex: 1;
-          padding: 24px 32px;
-          outline: none;
-          color: var(--text-color);
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-          font-size: var(--editor-font-size);
-          line-height: var(--editor-line-spacing);
-          overflow-y: auto;
-          text-align: left;
-          box-sizing: border-box;
-        }
-        .ProseMirror p {
-          margin-bottom: calc(var(--editor-line-spacing) * 0.5em);
-          text-align: left;
-        }
-        .ProseMirror p.is-editor-empty:first-child::before {
-          content: "Start typing or drop HTML elements...";
-          color: #888;
-          pointer-events: none;
-          float: left;
-          height: 0;
-        }
-        .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6 {
-          color: var(--text-color);
-          font-weight: 600;
-          margin-top: 1.5em;
-          margin-bottom: 0.5em;
-          position: relative;
-          text-align: left;
-        }
-        .ProseMirror h1 { font-size: 2.2em; border-bottom: 1px solid var(--border-color); padding-bottom: 0.2em; }
-        .ProseMirror h2 { font-size: 1.7em; }
-        .ProseMirror h3 { font-size: 1.4em; }
-
-        .ProseMirror h1:focus::before { content: "# "; color: #888; font-weight: normal; }
-        .ProseMirror h2:focus::before { content: "## "; color: #888; font-weight: normal; }
-        .ProseMirror h3:focus::before { content: "### "; color: #888; font-weight: normal; }
-
-        .ProseMirror blockquote {
-          border-left: 3px solid var(--btn-active);
-          margin-left: 0;
-          padding-left: 1em;
-          color: #888;
-          font-style: italic;
-          background-color: var(--toolbar-bg);
-          padding-top: 4px;
-          padding-bottom: 4px;
-          border-radius: 0 4px 4px 0;
-        }
-        .ProseMirror blockquote:focus::before {
-          content: "> ";
-          color: var(--btn-active);
-          font-style: normal;
-        }
-
-        .ProseMirror code {
-          background-color: var(--toolbar-bg);
-          padding: 0.2em 0.4em;
-          border-radius: 3px;
-          font-family: Consolas, monospace;
-          font-size: 0.9em;
-        }
-        .ProseMirror pre {
-          background: var(--bg-color);
-          color: var(--text-color);
-          padding: 1rem;
-          border-radius: 4px;
-          overflow-x: auto;
-          font-family: Consolas, monospace;
-          border: 1px solid var(--border-color);
-        }
-        .ProseMirror a { color: var(--btn-active); text-decoration: none; cursor: pointer; }
-        .ProseMirror a:hover { text-decoration: underline; }
-        .ProseMirror img { max-width: 100%; border-radius: 4px; }
-        .ProseMirror ul, .ProseMirror ol { padding-left: 1.5rem; }
-        .ProseMirror hr { border: none; border-top: 1px solid var(--border-color); margin: 2rem 0; }
-        .ProseMirror mark { padding: 0 2px; border-radius: 2px; }
-      `}</style>
-
       {/* Top Header Bar */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: "8px",
-          paddingBottom: "8px",
-          borderBottom: "1px solid var(--border-color)",
-          marginBottom: "6px",
-          fontSize: "12px",
-          minWidth: 0,
-          flexShrink: 0,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, minWidth: 0 }}>
-          {onClosePane && (
-            <button
-              onClick={onClosePane}
-              style={{
-                background: "transparent",
-                border: "none",
-                color: "var(--text-color)",
-                cursor: "pointer",
-                fontSize: "14px",
-                fontWeight: "bold",
-                padding: "0 4px",
-                flexShrink: 0,
-              }}
-              title="Close Pane"
-            >
-              ✕
-            </button>
-          )}
-          <span
-            style={{
-              fontFamily: "monospace",
-              color: "#888",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-              flex: 1,
-              minWidth: 0,
-            }}
-            title={filePath}
-          >
-            {filePath}
-          </span>
-        </div>
+      <EditorHeader
+        filePath={filePath}
+        isTxt={isTxt}
+        isRawView={isRawView}
+        onToggleRawView={() => setIsRawView(!isRawView)}
+        onConvertToMd={onConvertToMd}
+        onClosePane={onClosePane}
+      />
 
-        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-          {isTxt && onConvertToMd && (
-            <button
-              onClick={onConvertToMd}
-              style={{
-                backgroundColor: "#238636",
-                color: "#fff",
-                border: "none",
-                borderRadius: "3px",
-                padding: "3px 8px",
-                cursor: "pointer",
-                fontSize: "11px",
-                fontWeight: 600,
-                flexShrink: 0,
-              }}
-              title="Convert this text file into an editable Markdown note"
-            >
-              Convert to .md
-            </button>
-          )}
-
-          {!isTxt && (
-            <button
-              onClick={() => setIsRawView(!isRawView)}
-              style={{
-                backgroundColor: isRawView ? "var(--btn-active)" : "var(--btn-bg)",
-                color: isRawView ? "var(--btn-active-text)" : "var(--btn-text)",
-                border: "1px solid var(--border-color)",
-                borderRadius: "3px",
-                padding: "4px 10px",
-                cursor: "pointer",
-                fontSize: "11px",
-                fontWeight: 600,
-                flexShrink: 0,
-              }}
-              title="Toggle Raw Markdown Source View"
-            >
-              {isRawView ? "👁️ Preview Mode" : "📝 Raw Markdown"}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Formatting Toolbar */}
+      {/* Collapsible Formatting Toolbar */}
       {!isTxt && !isRawView && editor && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "4px",
-            padding: "6px 8px",
-            backgroundColor: "var(--toolbar-bg)",
-            border: "1px solid var(--border-color)",
-            borderRadius: "4px 4px 0 0",
-            borderBottom: "none",
-            flexWrap: "wrap",
-            flexShrink: 0,
+        <EditorToolbar
+          editor={editor}
+          isToolbarExpanded={isToolbarExpanded}
+          onToggleExpand={() => setIsToolbarExpanded(!isToolbarExpanded)}
+          activeFormatLabel={activeFormatLabel}
+          fontSize={fontSize}
+          onFontSizeChange={setFontSize}
+          lineSpacing={lineSpacing}
+          onLineSpacingChange={setLineSpacing}
+          activeColor={activeColor}
+          onColorChange={handleColorChange}
+          onResetColor={() => {
+            setActiveColor("#ffffff");
+            runAction("Cleared Color", () => editor.chain().focus().unsetColor().run());
           }}
-        >
-          <button
-            onClick={() => setIsToolbarExpanded(!isToolbarExpanded)}
-            style={getBtnStyle(false)}
-            title={isToolbarExpanded ? "Collapse Toolbar" : "Expand Toolbar"}
-          >
-            {isToolbarExpanded ? "▲" : "▼"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => runAction("Undo", () => editor.chain().focus().undo().run())}
-            disabled={!editor.can().undo()}
-            style={getDisabledBtnStyle(!editor.can().undo())}
-            title="Undo (Ctrl+Z)"
-          >
-            ↩
-          </button>
-          <button
-            type="button"
-            onClick={() => runAction("Redo", () => editor.chain().focus().redo().run())}
-            disabled={!editor.can().redo()}
-            style={getDisabledBtnStyle(!editor.can().redo())}
-            title="Redo (Ctrl+Y)"
-          >
-            ↪
-          </button>
-
-          {isToolbarExpanded && (
-            <React.Fragment>
-              <div style={toolbarDividerStyle} />
-
-              <select
-                onChange={handleHeadingChange}
-                value={
-                  editor.isActive("heading", { level: 1 }) ? "1" :
-                  editor.isActive("heading", { level: 2 }) ? "2" :
-                  editor.isActive("heading", { level: 3 }) ? "3" :
-                  editor.isActive("heading", { level: 4 }) ? "4" :
-                  editor.isActive("heading", { level: 5 }) ? "5" :
-                  editor.isActive("heading", { level: 6 }) ? "6" : "p"
-                }
-                style={dropdownStyle}
-                title="Current Element Format"
-              >
-                <option value="p">Paragraph</option>
-                <option value="1">Heading 1</option>
-                <option value="2">Heading 2</option>
-                <option value="3">Heading 3</option>
-                <option value="4">Heading 4</option>
-                <option value="5">Heading 5</option>
-                <option value="6">Heading 6</option>
-              </select>
-
-              <span style={{ fontSize: "11px", color: "#888", marginLeft: "4px", marginRight: "4px", minWidth: "80px" }}>
-                ({activeFormatLabel})
-              </span>
-              
-              <div style={toolbarDividerStyle} />
-
-              <select
-                value={fontSize}
-                onChange={(e) => setFontSize(e.target.value)}
-                style={dropdownStyle}
-                title="Editor Font Size"
-              >
-                <option value="12px">Font: 12</option>
-                <option value="14px">Font: 14</option>
-                <option value="15px">Font: 15</option>
-                <option value="16px">Font: 16</option>
-                <option value="18px">Font: 18</option>
-                <option value="20px">Font: 20</option>
-              </select>
-
-              <div style={toolbarDividerStyle} />
-
-              {/* Text Color Picker */}
-              <div style={{ display: "flex", alignItems: "center", gap: "2px", background: "var(--btn-bg)", padding: "2px 4px", borderRadius: "3px", border: "1px solid var(--border-color)" }}>
-                <span style={{ fontSize: "11px", color: "#888", marginRight: "2px" }}>Color:</span>
-                <input
-                  type="color"
-                  value={activeColor}
-                  onChange={(e) => handleColorChange(e.target.value)}
-                  style={{ width: "20px", height: "20px", border: "none", cursor: "pointer", background: "none", padding: 0 }}
-                  title="Pick Text Color"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveColor("#ffffff");
-                    runAction("Cleared Color", () => editor.chain().focus().unsetColor().run());
-                  }}
-                  style={clearBtnStyle}
-                  title="Clear Color"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* Highlight Color Picker & Opacity */}
-              <div style={{ display: "flex", alignItems: "center", gap: "2px", background: "var(--btn-bg)", padding: "2px 4px", borderRadius: "3px", border: "1px solid var(--border-color)" }}>
-                <span style={{ fontSize: "11px", color: "#888", marginRight: "2px" }}>High:</span>
-                <input
-                  type="color"
-                  value={activeHighlight}
-                  onChange={(e) => handleHighlightChange(e.target.value, highlightOpacity)}
-                  style={{ width: "20px", height: "20px", border: "none", cursor: "pointer", background: "none", padding: 0 }}
-                  title="Pick Highlight Color"
-                />
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={highlightOpacity}
-                  onChange={(e) => handleHighlightChange(activeHighlight, parseInt(e.target.value))}
-                  style={{ width: "50px", height: "16px", cursor: "pointer", margin: "0 2px", padding: 0 }}
-                  title={`Opacity: ${highlightOpacity}%`}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveHighlight("#ffeb3b");
-                    setHighlightOpacity(100);
-                    runAction("Cleared Highlight", () => editor.chain().focus().unsetHighlight().run());
-                  }}
-                  style={clearBtnStyle}
-                  title="Clear Highlight"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div style={toolbarDividerStyle} />
-
-              <button type="button" onClick={() => runAction("Bold", () => editor.chain().focus().toggleBold().run())} style={getBtnStyle(editor.isActive("bold"))} title="Bold">
-                <b>B</b>
-              </button>
-              <button type="button" onClick={() => runAction("Italic", () => editor.chain().focus().toggleItalic().run())} style={getBtnStyle(editor.isActive("italic"))} title="Italic">
-                <i>I</i>
-              </button>
-              <button type="button" onClick={() => runAction("Strikethrough", () => editor.chain().focus().toggleStrike().run())} style={getBtnStyle(editor.isActive("strike"))} title="Strikethrough">
-                <s>S</s>
-              </button>
-              <button type="button" onClick={() => runAction("Clear Format", () => editor.chain().focus().unsetAllMarks().run())} style={getBtnStyle(false)} title="Clear Format">
-                T✕
-              </button>
-
-              <div style={toolbarDividerStyle} />
-
-              <button type="button" onClick={() => runAction("Blockquote", () => editor.chain().focus().toggleBlockquote().run())} style={getBtnStyle(editor.isActive("blockquote"))} title="Blockquote">
-                “ Quote
-              </button>
-
-              <button type="button" onClick={() => runAction("Bullet List", () => editor.chain().focus().toggleBulletList().run())} style={getBtnStyle(editor.isActive("bulletList"))} title="Bullet List">
-                • Bullet
-              </button>
-              <button type="button" onClick={() => runAction("Numbered List", () => editor.chain().focus().toggleOrderedList().run())} style={getBtnStyle(editor.isActive("orderedList"))} title="Numbered List">
-                1. Num
-              </button>
-
-              <div style={toolbarDividerStyle} />
-
-              <button type="button" onClick={() => runAction("Inline Code", () => editor.chain().focus().toggleCode().run())} style={getBtnStyle(editor.isActive("code"))} title="Inline Code">
-                `code`
-              </button>
-              <button type="button" onClick={() => runAction("Code Block", () => editor.chain().focus().toggleCodeBlock().run())} style={getBtnStyle(editor.isActive("codeBlock"))} title="Code Block">
-                &lt;/&gt;
-              </button>
-
-              <div style={toolbarDividerStyle} />
-
-              <select
-                value=""
-                onChange={async (e) => {
-                  const val = e.target.value;
-                  if (!editor) return;
-                  if (val === "template") {
-                    runAction("Link Added", () => editor.commands.insertContent('<a href="https://">link text</a>'));
-                  } else if (val === "clipboard") {
-                    try {
-                      const text = await navigator.clipboard.readText();
-                      if (text) runAction("Link Added", () => editor.chain().focus().extendMarkRange("link").setLink({ href: text }).run());
-                    } catch (err) {
-                      console.error("Clipboard error:", err);
-                    }
-                  }
-                }}
-                style={dropdownStyle}
-                title="URL Link"
-              >
-                <option value="" disabled>🔗 URL Link</option>
-                <option value="template">Template</option>
-                <option value="clipboard">Link from clipboard</option>
-              </select>
-
-              <select
-                value=""
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (!editor) return;
-                  if (val === "template") {
-                    runAction("Image Added", () => editor.commands.setImage({ src: "image.jpg", alt: "alt text" }));
-                  } else if (val === "path") {
-                    fileInputRef.current?.click();
-                  }
-                }}
-                style={dropdownStyle}
-                title="Insert Image"
-              >
-                <option value="" disabled>🖼️ Image</option>
-                <option value="template">Template</option>
-                <option value="path">From Path</option>
-              </select>
-
-              <div style={toolbarDividerStyle} />
-
-              <button type="button" onClick={() => runAction("Horizontal Rule", () => editor.chain().focus().setHorizontalRule().run())} style={getBtnStyle(false)} title="Horizontal Rule">
-                ― HR
-              </button>
-
-              <div style={toolbarDividerStyle} />
-
-              <select
-                value={lineSpacing}
-                onChange={(e) => setLineSpacing(e.target.value)}
-                style={dropdownStyle}
-                title="Line Spacing"
-              >
-                <option value="1.2">Spacing (1.2)</option>
-                <option value="1.6">Spacing (1.6)</option>
-                <option value="2.0">Spacing (2.0)</option>
-                <option value="2.5">Spacing (2.5)</option>
-              </select>
-            </React.Fragment>
-          )}
-        </div>
+          activeHighlight={activeHighlight}
+          highlightOpacity={highlightOpacity}
+          onHighlightChange={handleHighlightChange}
+          onResetHighlight={() => {
+            setActiveHighlight("#ffeb3b");
+            setHighlightOpacity(100);
+            runAction("Cleared Highlight", () => editor.chain().focus().unsetHighlight().run());
+          }}
+          onHeadingChange={handleHeadingChange}
+          onTriggerImageUpload={() => fileInputRef.current?.click()}
+          runAction={runAction}
+        />
       )}
 
       {/* Editor Surface or Raw Markdown Surface */}
@@ -814,11 +382,13 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
               const val = e.target.value;
               setContent(val);
               note.updateContent(val);
-              
+
               if (editor && !isTxt) {
                 isInternalUpdate.current = true;
                 editor.commands.setContent(val);
-                setTimeout(() => { isInternalUpdate.current = false; }, 50);
+                setTimeout(() => {
+                  isInternalUpdate.current = false;
+                }, 50);
               }
             }}
             style={{
@@ -840,77 +410,4 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
       </div>
     </div>
   );
-};
-
-const dropdownStyle: React.CSSProperties = {
-  backgroundColor: "var(--btn-bg)",
-  color: "var(--btn-text)",
-  border: "1px solid var(--border-color)",
-  borderRadius: "3px",
-  padding: "4px 6px",
-  cursor: "pointer",
-  fontSize: "11px",
-  fontWeight: 600,
-};
-
-const getBtnStyle = (isActive: boolean): React.CSSProperties => ({
-  background: isActive ? "var(--btn-active)" : "var(--btn-bg)",
-  color: isActive ? "var(--btn-active-text)" : "var(--btn-text)",
-  border: "1px solid var(--border-color)",
-  borderRadius: "3px",
-  padding: "4px 8px",
-  cursor: "pointer",
-  fontSize: "12px",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontWeight: 600,
-});
-
-const getDisabledBtnStyle = (isDisabled: boolean): React.CSSProperties => ({
-  background: "var(--btn-bg)",
-  color: isDisabled ? "#888" : "var(--btn-text)",
-  border: "1px solid var(--border-color)",
-  borderRadius: "3px",
-  padding: "4px 8px",
-  cursor: isDisabled ? "default" : "pointer",
-  fontSize: "12px",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontWeight: 600,
-  opacity: isDisabled ? 0.5 : 1,
-});
-
-const getRadialBtnStyle = (isActive: boolean): React.CSSProperties => ({
-  background: isActive ? "var(--btn-active)" : "var(--toolbar-bg)",
-  color: isActive ? "var(--btn-active-text)" : "var(--btn-text)",
-  border: "1px solid var(--border-color)",
-  borderRadius: "50%",
-  width: "36px",
-  height: "36px",
-  cursor: "pointer",
-  fontSize: "14px",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontWeight: 600,
-  boxShadow: "0 2px 8px rgba(0,0,0,0.4)"
-});
-
-const clearBtnStyle: React.CSSProperties = {
-  background: "transparent",
-  color: "#888",
-  border: "none",
-  cursor: "pointer",
-  fontSize: "12px",
-  padding: "0 2px",
-  marginLeft: "2px",
-};
-
-const toolbarDividerStyle: React.CSSProperties = {
-  width: "1px",
-  height: "16px",
-  backgroundColor: "var(--border-color)",
-  margin: "0 4px",
 };

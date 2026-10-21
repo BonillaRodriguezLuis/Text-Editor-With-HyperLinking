@@ -1,49 +1,143 @@
 import React from "react";
-import { AppSettings } from "./MarkdownEditorPane"; // adjust path
+import { AppSettings } from "./MarkdownEditorPane";
 
 interface SettingsMenuProps {
   settings: AppSettings;
   onSettingsChange: (newSettings: AppSettings) => void;
+  onClose: () => void;
 }
 
-export const SettingsMenu: React.FC<SettingsMenuProps> = ({ settings, onSettingsChange }) => {
+/**
+ * [MVC View] SettingsMenu
+ * Modal overlay allowing the user to configure IDE theme preferences (Dark, Light, Custom CSS),
+ * the experimental radial right-click menu, and action clarifier toast notifications.
+ */
+export const SettingsMenu: React.FC<SettingsMenuProps> = ({
+  settings,
+  onSettingsChange,
+  onClose,
+}) => {
+  const isLight = settings.theme === "light";
+
   return (
-    <div style={{ padding: "16px", backgroundColor: settings.theme === "dark" ? "#1e1e1e" : "#fff", color: settings.theme === "dark" ? "#fff" : "#000" }}>
-      <h3>⚙️ Editor Settings</h3>
-      
-      <div style={{ marginBottom: "12px" }}>
-        <label>
-          <strong>Theme: </strong>
-          <select 
-            value={settings.theme} 
-            onChange={(e) => onSettingsChange({ ...settings, theme: e.target.value as "dark" | "light" })}
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        backgroundColor: "rgba(0, 0, 0, 0.75)",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        zIndex: 1000,
+      }}
+    >
+      <div
+        style={{
+          width: "600px",
+          backgroundColor: isLight ? "#fff" : "#252526",
+          border: `1px solid ${isLight ? "#ccc" : "#444"}`,
+          borderRadius: "6px",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          color: isLight ? "#24292e" : "#d4d4d4",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "12px 16px",
+            backgroundColor: isLight ? "#f1f1f1" : "#2d2d2d",
+            borderBottom: `1px solid ${isLight ? "#ccc" : "#333"}`,
+            color: isLight ? "#24292e" : "#fff",
+            fontSize: "13px",
+            fontWeight: 600,
+          }}
+        >
+          <span>⚙️ IDE Settings & Preferences</span>
+          <button
+            onClick={onClose}
+            style={{ background: "transparent", color: isLight ? "#586069" : "#aaa", border: "none", cursor: "pointer", fontSize: "16px", fontWeight: "bold" }}
           >
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
-          </select>
-        </label>
-      </div>
+            ✕
+          </button>
+        </div>
 
-      <div style={{ marginBottom: "12px" }}>
-        <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <input 
-            type="checkbox" 
-            checked={settings.useRadialMenu} 
-            onChange={(e) => onSettingsChange({ ...settings, useRadialMenu: e.target.checked })}
-          />
-          Use Experimental Circular Right-Click Menu
-        </label>
-      </div>
+        <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: "16px", fontSize: "13px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div>
+              <strong>Theme Preference</strong>
+              <div style={{ color: isLight ? "#586069" : "#888", fontSize: "11px" }}>Switch between dark, light, or custom CSS mode</div>
+            </div>
+            <select
+              value={settings.theme}
+              onChange={(e) => onSettingsChange({ ...settings, theme: e.target.value as "dark" | "light" | "custom" })}
+              style={{ backgroundColor: isLight ? "#fff" : "#3c3c3c", color: isLight ? "#24292e" : "#fff", border: `1px solid ${isLight ? "#ccc" : "#555"}`, borderRadius: "4px", padding: "4px 8px" }}
+            >
+              <option value="dark">Dark Theme</option>
+              <option value="light">Light Theme</option>
+              <option value="custom">Custom CSS Theme</option>
+            </select>
+          </div>
 
-      <div style={{ marginBottom: "12px" }}>
-        <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <input 
-            type="checkbox" 
-            checked={settings.showActionClarifier} 
-            onChange={(e) => onSettingsChange({ ...settings, showActionClarifier: e.target.checked })}
-          />
-          Show Action Clarifier Toast (Bottom Popup)
-        </label>
+          {settings.theme === "custom" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+              <strong>Custom CSS Editor</strong>
+              <textarea
+                value={settings.customCss}
+                onChange={(e) => onSettingsChange({ ...settings, customCss: e.target.value })}
+                rows={6}
+                style={{
+                  backgroundColor: "#1e1e1e",
+                  color: "#d4d4d4",
+                  fontFamily: "Consolas, monospace",
+                  fontSize: "12px",
+                  padding: "8px",
+                  borderRadius: "4px",
+                  border: "1px solid #444",
+                  resize: "vertical",
+                }}
+              />
+            </div>
+          )}
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div>
+              <strong>Experimental Circle Right-Click Menu</strong>
+              <div style={{ color: isLight ? "#586069" : "#888", fontSize: "11px" }}>Use radial layout for quick text formatting</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.useRadialMenu}
+              onChange={(e) => onSettingsChange({ ...settings, useRadialMenu: e.target.checked })}
+              style={{ cursor: "pointer" }}
+            />
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div>
+              <strong>Action Clarifier Popup (Toast)</strong>
+              <div style={{ color: isLight ? "#586069" : "#888", fontSize: "11px" }}>Display toast notifications at the bottom of the screen</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.showActionClarifier}
+              onChange={(e) => onSettingsChange({ ...settings, showActionClarifier: e.target.checked })}
+              style={{ cursor: "pointer" }}
+            />
+          </div>
+        </div>
+
+        <div style={{ padding: "12px 16px", backgroundColor: isLight ? "#f1f1f1" : "#2d2d2d", borderTop: `1px solid ${isLight ? "#ccc" : "#333"}`, display: "flex", justifyContent: "flex-end" }}>
+          <button
+            onClick={onClose}
+            style={{ backgroundColor: "#0e639c", color: "#fff", border: "none", borderRadius: "4px", padding: "6px 14px", cursor: "pointer", fontWeight: 600, fontSize: "12px" }}
+          >
+            Save & Close
+          </button>
+        </div>
       </div>
     </div>
   );

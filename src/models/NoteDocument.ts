@@ -1,9 +1,19 @@
 export type SaveStatus = "saved" | "saving" | "unsaved";
 
+/**
+ * [Observer Pattern] NoteObserver
+ * Interface implemented by Views (such as MarkdownEditorPane and App status bar)
+ * to receive automatic notifications when a NoteDocument's content or save state changes.
+ */
 export interface NoteObserver {
   onNoteUpdated: (content: string, status: SaveStatus) => void;
 }
 
+/**
+ * [MVC Model & Observer Subject] NoteDocument
+ * Manages the active Markdown/text buffer, tracks save states, detects external disk conflicts,
+ * and automatically flushes changes to disk after keyboard inactivity.
+ */
 export class NoteDocument {
   private filePath: string;
   private content: string;
@@ -14,8 +24,8 @@ export class NoteDocument {
   private conflictHandler?: (localContent: string, diskContent: string, resolve: (overwrite: boolean) => void) => void;
 
   constructor(
-    filePath: string, 
-    initialContent: string, 
+    filePath: string,
+    initialContent: string,
     conflictHandler?: (localContent: string, diskContent: string, resolve: (overwrite: boolean) => void) => void
   ) {
     this.filePath = filePath;
@@ -24,6 +34,9 @@ export class NoteDocument {
     this.conflictHandler = conflictHandler;
   }
 
+  /**
+   * Registers a callback invoked if the underlying disk file is modified externally before saving.
+   */
   public setConflictHandler(handler: (localContent: string, diskContent: string, resolve: (overwrite: boolean) => void) => void): void {
     this.conflictHandler = handler;
   }
@@ -40,20 +53,32 @@ export class NoteDocument {
     return this.status;
   }
 
+  /**
+   * Subscribes a NoteObserver to receive state updates.
+   */
   public addObserver(observer: NoteObserver): void {
     this.observers.push(observer);
   }
 
+  /**
+   * Unsubscribes a registered NoteObserver.
+   */
   public removeObserver(observer: NoteObserver): void {
     this.observers = this.observers.filter((obs) => obs !== observer);
   }
 
+  /**
+   * Broadcasts current content and save status to all registered observers.
+   */
   private notifyObservers(): void {
     for (const obs of this.observers) {
       obs.onNoteUpdated(this.content, this.status);
     }
   }
 
+  /**
+   * Updates the in-memory note buffer and schedules a non-blocking auto-save to disk.
+   */
   public updateContent(newContent: string): void {
     if (this.content === newContent) return;
     this.content = newContent;
@@ -67,6 +92,10 @@ export class NoteDocument {
     }, 1500);
   }
 
+  /**
+   * Immediately writes unsaved buffer changes to the local disk via Tauri's fs plugin,
+   * checking first whether the file was modified externally.
+   */
   public async flushToDisk(): Promise<void> {
     if (this.saveTimeout) {
       clearTimeout(this.saveTimeout);
@@ -80,7 +109,7 @@ export class NoteDocument {
 
     try {
       const { readTextFile, writeTextFile } = await import("@tauri-apps/plugin-fs");
-      
+
       const currentDiskContent = await readTextFile(this.filePath);
       if (currentDiskContent !== this.lastDiskContent && this.content !== currentDiskContent) {
         const overwrite = await new Promise<boolean>((resolve) => {

@@ -2,6 +2,11 @@ import { WorkspaceDirectory, FileNode } from "../models/WorkspaceDirectory";
 import { NoteDocument } from "../models/NoteDocument";
 import { WorkspaceManager } from "../services/WorkspaceManager";
 
+/**
+ * [MVC Controller] WorkspaceController
+ * Intercepts user actions from the Views (folder selection, file opening, note creation, .txt conversion),
+ * coordinates disk operations via WorkspaceManager, updates the Models, and triggers View re-renders.
+ */
 export class WorkspaceController {
   private workspaceModel: WorkspaceDirectory;
   private activeNote: NoteDocument | null = null;
@@ -14,7 +19,7 @@ export class WorkspaceController {
     this.onStateChange = onStateChange;
   }
 
-  public setConflictHandler(handler: (local: string, disk: string, resolve: (overwrite: boolean) => void) => void) {
+  public setConflictHandler(handler: (local: string, disk: string, resolve: (overwrite: boolean) => void) => void): void {
     this.onConflictCallback = handler;
   }
 
@@ -22,11 +27,14 @@ export class WorkspaceController {
     return this.loading;
   }
 
-  private setLoading(val: boolean) {
+  private setLoading(val: boolean): void {
     this.loading = val;
     this.onStateChange();
   }
 
+  /**
+   * Prompts the user to select a workspace directory and populates the WorkspaceDirectory model.
+   */
   public async selectWorkspaceFolder(): Promise<void> {
     const path = await WorkspaceManager.pickWorkspaceFolder();
     if (path) {
@@ -38,6 +46,9 @@ export class WorkspaceController {
     }
   }
 
+  /**
+   * Rescans the current workspace root directory to reflect newly created or converted files.
+   */
   public async refreshWorkspace(): Promise<void> {
     const root = this.workspaceModel.getRoot();
     if (!root) return;
@@ -47,6 +58,9 @@ export class WorkspaceController {
     this.setLoading(false);
   }
 
+  /**
+   * Changes the active workspace root to a specific directory path.
+   */
   public async setWorkspaceRoot(dirPath: string): Promise<void> {
     this.setLoading(true);
     const tree = await WorkspaceManager.scanDirectory(dirPath);
@@ -63,6 +77,9 @@ export class WorkspaceController {
     return note;
   }
 
+  /**
+   * Flushes any pending changes on the current note and opens the selected FileNode into a new NoteDocument.
+   */
   public async openFileNode(node: FileNode): Promise<void> {
     if (node.isDirectory) return;
 
@@ -77,6 +94,9 @@ export class WorkspaceController {
     }
   }
 
+  /**
+   * Creates a new .md note on disk inside the active workspace root and sets it as the active note.
+   */
   public async createNewNote(rawName: string): Promise<void> {
     const root = this.workspaceModel.getRoot();
     if (!root || !rawName.trim()) return;
@@ -101,6 +121,9 @@ export class WorkspaceController {
     return this.activeNote;
   }
 
+  /**
+   * Converts the currently active .txt file into an editable .md file on disk.
+   */
   public async convertActiveTxtToMd(): Promise<void> {
     if (!this.activeNote) return;
     const currentPath = this.activeNote.getFilePath();
@@ -119,6 +142,9 @@ export class WorkspaceController {
     this.onStateChange();
   }
 
+  /**
+   * Navigates the workspace root one directory level up.
+   */
   public async openParentFolder(): Promise<void> {
     const root = this.workspaceModel.getRoot();
     if (!root) return;
