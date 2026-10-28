@@ -23,3 +23,7 @@ src-tauri/target
 *.njsproj
 *.sln
 *.sw?
+Note-Taker.code-workspace
+
+# Public
+public/CopyFileNames.bat

@@ -1,4 +1,5 @@
 import React from "react";
+import { Icon } from "../../components/Icon";
 
 export interface ConflictData {
   localContent: string;
@@ -56,7 +57,9 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({ conflictData, onRe
             fontWeight: 600,
           }}
         >
-          <span>⚠️ File Conflict Detected: Modified Externally on Disk</span>
+          <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <Icon name="warning-diamond-fill" size="16px" /> File Conflict Detected: Modified Externally on Disk
+          </span>
           <div style={{ display: "flex", gap: "8px" }}>
             <button
               onClick={() => {

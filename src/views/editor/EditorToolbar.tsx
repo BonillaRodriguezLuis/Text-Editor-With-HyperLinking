@@ -7,6 +7,7 @@ import {
   clearBtnStyle,
   toolbarDividerStyle,
 } from "./EditorStyles";
+import { Icon } from "../../components/Icon";
 
 interface EditorToolbarProps {
   editor: Editor;
@@ -29,10 +30,6 @@ interface EditorToolbarProps {
   runAction: (actionName: string, actionFn: () => void) => void;
 }
 
-/**
- * Renders the collapsible formatting toolbar above the TipTap Markdown editor.
- * Provides controls for history (undo/redo), headings, typography, colors, lists, code, and media links.
- */
 export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   editor,
   isToolbarExpanded,
@@ -68,16 +65,14 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         flexShrink: 0,
       }}
     >
-      {/* Collapse/Expand Toolbar Toggle */}
       <button
         onClick={onToggleExpand}
         style={getBtnStyle(false)}
         title={isToolbarExpanded ? "Collapse Toolbar" : "Expand Toolbar"}
       >
-        {isToolbarExpanded ? "▲" : "▼"}
+        <Icon name={isToolbarExpanded ? "caret-down-fill" : "caret-right-fill"} size="14px" />
       </button>
 
-      {/* Undo / Redo History Controls */}
       <button
         type="button"
         onClick={() => runAction("Undo", () => editor.chain().focus().undo().run())}
@@ -85,7 +80,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         style={getDisabledBtnStyle(!editor.can().undo())}
         title="Undo (Ctrl+Z)"
       >
-        ↩
+        <Icon name="arrow-u-up-left-fill" size="14px" />
       </button>
       <button
         type="button"
@@ -94,15 +89,13 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         style={getDisabledBtnStyle(!editor.can().redo())}
         title="Redo (Ctrl+Y)"
       >
-        ↪
+        <Icon name="arrow-u-up-right-fill" size="14px" />
       </button>
 
-      {/* Collapsible Formatting Controls */}
       {isToolbarExpanded && (
         <React.Fragment>
           <div style={toolbarDividerStyle} />
 
-          {/* Block Format / Heading Level Selector */}
           <select
             onChange={onHeadingChange}
             value={
@@ -131,7 +124,6 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
           <div style={toolbarDividerStyle} />
 
-          {/* Editor Font Size Selector */}
           <select
             value={fontSize}
             onChange={(e) => onFontSizeChange(e.target.value)}
@@ -148,7 +140,6 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
           <div style={toolbarDividerStyle} />
 
-          {/* Text Color Picker */}
           <div style={{ display: "flex", alignItems: "center", gap: "2px", background: "var(--btn-bg)", padding: "2px 4px", borderRadius: "3px", border: "1px solid var(--border-color)" }}>
             <span style={{ fontSize: "11px", color: "#888", marginRight: "2px" }}>Color:</span>
             <input
@@ -164,11 +155,10 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               style={clearBtnStyle}
               title="Clear Color"
             >
-              ✕
+              <Icon name="minus-fill" size="12px" />
             </button>
           </div>
 
-          {/* Highlight Color Picker & Opacity Slider */}
           <div style={{ display: "flex", alignItems: "center", gap: "2px", background: "var(--btn-bg)", padding: "2px 4px", borderRadius: "3px", border: "1px solid var(--border-color)" }}>
             <span style={{ fontSize: "11px", color: "#888", marginRight: "2px" }}>High:</span>
             <input
@@ -193,52 +183,48 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               style={clearBtnStyle}
               title="Clear Highlight"
             >
-              ✕
+              <Icon name="minus-fill" size="12px" />
             </button>
           </div>
 
           <div style={toolbarDividerStyle} />
 
-          {/* Inline Typography Marks */}
           <button type="button" onClick={() => runAction("Bold", () => editor.chain().focus().toggleBold().run())} style={getBtnStyle(editor.isActive("bold"))} title="Bold">
-            <b>B</b>
+            <Icon name="text-b-fill" size="16px" />
           </button>
           <button type="button" onClick={() => runAction("Italic", () => editor.chain().focus().toggleItalic().run())} style={getBtnStyle(editor.isActive("italic"))} title="Italic">
-            <i>I</i>
+            <Icon name="text-italic-fill" size="16px" />
           </button>
           <button type="button" onClick={() => runAction("Strikethrough", () => editor.chain().focus().toggleStrike().run())} style={getBtnStyle(editor.isActive("strike"))} title="Strikethrough">
-            <s>S</s>
+            <Icon name="text-strikethrough-fill" size="16px" />
           </button>
           <button type="button" onClick={() => runAction("Clear Format", () => editor.chain().focus().unsetAllMarks().run())} style={getBtnStyle(false)} title="Clear Format">
-            T✕
+            <Icon name="text-t-slash-fill" size="16px" />
           </button>
 
           <div style={toolbarDividerStyle} />
 
-          {/* Blockquote & Lists */}
           <button type="button" onClick={() => runAction("Blockquote", () => editor.chain().focus().toggleBlockquote().run())} style={getBtnStyle(editor.isActive("blockquote"))} title="Blockquote">
-            “ Quote
+            <Icon name="quotes-fill" size="14px" /> Quote
           </button>
           <button type="button" onClick={() => runAction("Bullet List", () => editor.chain().focus().toggleBulletList().run())} style={getBtnStyle(editor.isActive("bulletList"))} title="Bullet List">
-            • Bullet
+            <Icon name="list-bullets-fill" size="14px" /> Bullet
           </button>
           <button type="button" onClick={() => runAction("Numbered List", () => editor.chain().focus().toggleOrderedList().run())} style={getBtnStyle(editor.isActive("orderedList"))} title="Numbered List">
-            1. Num
+            <Icon name="list-numbers-fill" size="14px" /> Num
           </button>
 
           <div style={toolbarDividerStyle} />
 
-          {/* Code Formatting */}
           <button type="button" onClick={() => runAction("Inline Code", () => editor.chain().focus().toggleCode().run())} style={getBtnStyle(editor.isActive("code"))} title="Inline Code">
-            `code`
+            <Icon name="code-fill" size="14px" /> Code
           </button>
           <button type="button" onClick={() => runAction("Code Block", () => editor.chain().focus().toggleCodeBlock().run())} style={getBtnStyle(editor.isActive("codeBlock"))} title="Code Block">
-            &lt;/&gt;
+            <Icon name="code-fill" size="14px" /> Block
           </button>
 
           <div style={toolbarDividerStyle} />
 
-          {/* Link & Media Insertion */}
           <select
             value=""
             onChange={async (e) => {
@@ -257,7 +243,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             style={dropdownStyle}
             title="URL Link"
           >
-            <option value="" disabled>🔗 URL Link</option>
+            <option value="" disabled>URL Link</option>
             <option value="template">Template</option>
             <option value="clipboard">Link from clipboard</option>
           </select>
@@ -275,16 +261,15 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             style={dropdownStyle}
             title="Insert Image"
           >
-            <option value="" disabled>🖼️ Image</option>
+            <option value="" disabled>Image</option>
             <option value="template">Template</option>
             <option value="path">From Path</option>
           </select>
 
           <div style={toolbarDividerStyle} />
 
-          {/* Horizontal Rule & Line Spacing */}
           <button type="button" onClick={() => runAction("Horizontal Rule", () => editor.chain().focus().setHorizontalRule().run())} style={getBtnStyle(false)} title="Horizontal Rule">
-            ― HR
+            <Icon name="minus-fill" size="14px" /> HR
           </button>
 
           <div style={toolbarDividerStyle} />

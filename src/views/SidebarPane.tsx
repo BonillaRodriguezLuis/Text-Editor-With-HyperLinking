@@ -3,6 +3,7 @@ import { FileNode } from "../models/WorkspaceDirectory";
 import { SaveStatus } from "../models/NoteDocument";
 import { WorkspaceTreePane } from "./WorkspaceTreePane";
 import { AppSettings } from "./MarkdownEditorPane";
+import { Icon } from "../components/Icon";
 
 interface SidebarPaneProps {
   sidebarWidth: number;
@@ -31,7 +32,7 @@ interface SidebarPaneProps {
 const headerCtrlBtnStyle: React.CSSProperties = {
   background: "transparent",
   color: "inherit",
-  border: "1px solid #444",
+  border: "1px solid var(--border-color, #444)",
   borderRadius: "3px",
   padding: "1px 6px",
   cursor: "pointer",
@@ -39,10 +40,11 @@ const headerCtrlBtnStyle: React.CSSProperties = {
   lineHeight: "1.2",
 };
 
-const iconBtnStyle: React.CSSProperties = {
-  background: "#333333",
-  color: "#ffffff",
-  border: "none",
+// Dynamic style helpers to respond to light/dark mode
+const getIconBtnStyle = (isLight: boolean): React.CSSProperties => ({
+  background: isLight ? "#e1e4e8" : "#333333",
+  color: isLight ? "#24292e" : "#ffffff",
+  border: `1px solid ${isLight ? "#c5c5c5" : "transparent"}`,
   borderRadius: "4px",
   width: "28px",
   height: "28px",
@@ -51,12 +53,12 @@ const iconBtnStyle: React.CSSProperties = {
   justifyContent: "center",
   cursor: "pointer",
   fontSize: "13px",
-};
+});
 
-const sidebarIconBtnStyle: React.CSSProperties = {
-  background: "#2d2d2d",
-  color: "#ccc",
-  border: "1px solid #444",
+const getSidebarIconBtnStyle = (isLight: boolean): React.CSSProperties => ({
+  background: isLight ? "#e1e4e8" : "#2d2d2d",
+  color: isLight ? "#24292e" : "#ccc",
+  border: `1px solid ${isLight ? "#c5c5c5" : "#444"}`,
   borderRadius: "4px",
   padding: "4px 8px",
   cursor: "pointer",
@@ -64,13 +66,8 @@ const sidebarIconBtnStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-};
+});
 
-/**
- * [MVC View] SidebarPane
- * Renders the collapsible left/right dockable workspace sidebar containing
- * folder navigation, note creation controls, the WorkspaceTreePane, and the auto-save status bar.
- */
 export const SidebarPane: React.FC<SidebarPaneProps> = ({
   sidebarWidth,
   isSidebarCollapsed,
@@ -95,6 +92,7 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
   onShowSettings,
 }) => {
   const isLight = settings.theme === "light";
+  const iconSuffix = isLight ? "-light" : "-fill";
 
   return (
     <aside
@@ -126,11 +124,11 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
           }}
         >
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
-            <button onClick={() => onToggleCollapse(false)} style={iconBtnStyle} title="Expand Sidebar">
-              {sidebarPosition === "left" ? "»" : "«"}
+            <button onClick={() => onToggleCollapse(false)} style={getIconBtnStyle(isLight)} title="Expand Sidebar">
+              <Icon name={sidebarPosition === "left" ? `arrow-line-right${iconSuffix}` : `arrow-line-left${iconSuffix}`} />
             </button>
-            <button onClick={onSelectWorkspaceFolder} style={iconBtnStyle} title="Open Workspace Folder">
-              📁
+            <button onClick={onSelectWorkspaceFolder} style={getIconBtnStyle(isLight)} title="Open Workspace Folder">
+              <Icon name={`folder-open${iconSuffix}`} />
             </button>
           </div>
 
@@ -145,17 +143,16 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
               }}
               title={`Status: ${saveStatus}`}
             />
-            <button onClick={onShowDocs} style={sidebarIconBtnStyle} title="Documentation">
-              📖
+            <button onClick={onShowDocs} style={getSidebarIconBtnStyle(isLight)} title="Documentation">
+              <Icon name={`book-open${iconSuffix}`} />
             </button>
-            <button onClick={onShowSettings} style={sidebarIconBtnStyle} title="Settings">
-              ⚙️
+            <button onClick={onShowSettings} style={getSidebarIconBtnStyle(isLight)} title="Settings">
+              <Icon name={`gear${iconSuffix}`} />
             </button>
           </div>
         </div>
       ) : (
         <>
-          {/* Top Sidebar Header */}
           <div
             style={{
               display: "flex",
@@ -173,22 +170,21 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
             <span>
               WORKSPACE{" "}
               {isLoading && (
-                <span style={{ color: "#dcdcaa", marginLeft: "6px" }}>
-                  Calculating... <span className="spinner-icon">🔄</span>
+                <span style={{ color: "#dcdcaa", marginLeft: "6px", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                  Calculating... <span className="spinner-icon"><Icon name={`arrows-counter-clockwise${iconSuffix}`} size="12px" /></span>
                 </span>
               )}
             </span>
             <div style={{ display: "flex", gap: "4px" }}>
               <button onClick={onTogglePosition} style={headerCtrlBtnStyle} title="Toggle Dock Side">
-                ⇄
+                <Icon name={`arrows-counter-clockwise${iconSuffix}`} size="12px" />
               </button>
               <button onClick={() => onToggleCollapse(true)} style={headerCtrlBtnStyle} title="Minimize Sidebar">
-                {sidebarPosition === "left" ? "«" : "»"}
+                <Icon name={sidebarPosition === "left" ? `arrow-line-left${iconSuffix}` : `arrow-line-right${iconSuffix}`} size="12px" />
               </button>
             </div>
           </div>
 
-          {/* Workspace Action Controls */}
           <div
             style={{
               padding: "12px",
@@ -232,9 +228,13 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
                     cursor: isLoading ? "wait" : "pointer",
                     fontSize: "12px",
                     fontWeight: 600,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "6px",
                   }}
                 >
-                  + New Note
+                  <Icon name="file-plus-fill" size="14px" /> New Note
                 </button>
                 <button
                   disabled={isLoading}
@@ -248,10 +248,12 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
                     cursor: isLoading ? "wait" : "pointer",
                     fontSize: "12px",
                     flexShrink: 0,
+                    display: "flex",
+                    alignItems: "center",
                   }}
                   title="Refresh Workspace"
                 >
-                  🔄
+                  <Icon name={`arrows-counter-clockwise${iconSuffix}`} />
                 </button>
               </div>
             )}
@@ -270,10 +272,13 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
                     cursor: isLoading ? "wait" : "pointer",
                     fontSize: "11px",
                     flexShrink: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "4px",
                   }}
                   title="Go to parent directory"
                 >
-                  📁 ..
+                  <Icon name={`folder${iconSuffix}`} size="12px" /> ..
                 </button>
                 <p
                   style={{
@@ -294,7 +299,6 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
             )}
           </div>
 
-          {/* Scrollable Directory Tree */}
           <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "8px 0", minWidth: 0 }}>
             {isLoading && fileTree.length === 0 ? (
               <div style={{ padding: "12px", fontSize: "12px", color: "#888" }}>Calculating directories...</div>
@@ -311,7 +315,6 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
             )}
           </div>
 
-          {/* Bottom Auto-Save Status Bar */}
           <div
             style={{
               padding: "8px 12px",
@@ -337,11 +340,11 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-              <button onClick={onShowDocs} style={sidebarIconBtnStyle} title="Documentation">
-                📖
+              <button onClick={onShowDocs} style={getSidebarIconBtnStyle(isLight)} title="Documentation">
+                <Icon name={`book-open${iconSuffix}`} />
               </button>
-              <button onClick={onShowSettings} style={sidebarIconBtnStyle} title="Settings">
-                ⚙️
+              <button onClick={onShowSettings} style={getSidebarIconBtnStyle(isLight)} title="Settings">
+                <Icon name={`gear${iconSuffix}`} />
               </button>
             </div>
           </div>

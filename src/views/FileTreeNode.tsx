@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { FileNode } from "../models/WorkspaceDirectory";
 import { WorkspaceTreePane } from "./WorkspaceTreePane";
+import { Icon } from "../components/Icon";
 
 export interface FileTreeNodeProps {
   node: FileNode;
@@ -12,14 +13,15 @@ export interface FileTreeNodeProps {
   theme?: "dark" | "light";
 }
 
-/**
- * Returns an icon representing the file type (.md, .txt, or fallback).
- */
-const getFileIcon = (name: string): string => {
+
+const getFileIcon = (name: string, suffix: string): string => {
   const lower = name.toLowerCase();
-  if (lower.endsWith(".md")) return "📝";
-  if (lower.endsWith(".txt")) return "📄";
-  return "📦";
+  if (lower.endsWith(".md")) return `file-md${suffix}`;
+  if (lower.endsWith(".txt")) return `file-txt${suffix}`;
+  if (lower.endsWith(".pdf")) return `file-pdf${suffix}`;
+  if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return `image-square${suffix}`;
+  if (lower.endsWith(".mp4") || lower.endsWith(".mkv")) return `file-video${suffix}`;
+  return `file-html${suffix}`;
 };
 
 const menuBtnStyle: React.CSSProperties = {
@@ -31,14 +33,11 @@ const menuBtnStyle: React.CSSProperties = {
   cursor: "pointer",
   fontSize: "12px",
   width: "100%",
-  display: "block",
+  display: "flex",
+  alignItems: "center",
+  gap: "8px",
 };
 
-/**
- * [MVC View Subcomponent] FileTreeNode
- * Recursively renders a single folder or file node inside the WorkspaceTreePane,
- * including hover actions to set a subfolder as workspace root and a right-click context menu.
- */
 export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
   node,
   activeFilePath,
@@ -51,6 +50,7 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const isActive = activeFilePath === node.path;
+  const iconSuffix = theme === "light" ? "-light" : "-fill";
 
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; show: boolean }>({
     x: 0,
@@ -95,7 +95,6 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
     setContextMenu((prev) => ({ ...prev, show: false }));
   };
 
-  // Directory Node Rendering
   if (node.isDirectory) {
     return (
       <li style={{ margin: "2px 0" }}>
@@ -125,8 +124,8 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
               if (!isLoading) setIsExpanded(!isExpanded);
             }}
           >
-            <span style={{ fontSize: "10px", color: "var(--text-color)", width: "12px", textAlign: "center" }}>
-              {isExpanded ? "▼" : "▶"}
+            <span style={{ color: "var(--text-color)", display: "flex", alignItems: "center" }}>
+              <Icon name={isExpanded ? `caret-down${iconSuffix}` : `caret-right${iconSuffix}`} size="12px" />
             </span>
             <span
               style={{
@@ -135,9 +134,12 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
                 whiteSpace: "nowrap",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
               }}
             >
-              📁 {node.name}
+              <Icon name={`folder${iconSuffix}`} size="14px" /> {node.name}
             </span>
           </div>
 
@@ -159,12 +161,11 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
                 alignItems: "center",
                 justifyContent: "center",
                 cursor: isLoading ? "wait" : "pointer",
-                fontSize: "11px",
                 flexShrink: 0,
               }}
               title="Make this folder the workspace root"
             >
-              ➔
+              <Icon name={`arrow-fat-line-right-fill`} size="12px" />
             </button>
           )}
         </div>
@@ -186,7 +187,6 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
     );
   }
 
-  // Standard File Node Rendering
   return (
     <li
       onClick={() => {
@@ -209,6 +209,9 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
         overflow: "hidden",
         textOverflow: "ellipsis",
         position: "relative",
+        display: "flex",
+        alignItems: "center",
+        gap: "6px",
       }}
       onMouseEnter={(e) => {
         if (!isActive) e.currentTarget.style.backgroundColor = "var(--hover-bg)";
@@ -217,9 +220,8 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
         if (!isActive) e.currentTarget.style.backgroundColor = "transparent";
       }}
     >
-      {getFileIcon(node.name)} {node.name}
+      <Icon name={getFileIcon(node.name, iconSuffix)} size="14px" /> {node.name}
 
-      {/* Right-Click Context Menu Overlay */}
       {contextMenu.show && (
         <div
           onClick={(e) => e.stopPropagation()}
@@ -239,16 +241,16 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
           }}
         >
           <button onClick={handleOpenSplit} style={menuBtnStyle}>
-            📑 Open in Split View
+            <Icon name={`book-open${iconSuffix}`} /> Open in Split View
           </button>
           <button onClick={handleReferenceFile} style={menuBtnStyle}>
-            🔗 Reference File
+            <Icon name={`link${iconSuffix}`} /> Reference File
           </button>
           <button onClick={handleRenameFile} style={menuBtnStyle}>
-            ✏️ Rename
+            <Icon name={`highlighter${iconSuffix}`} /> Rename
           </button>
           <button onClick={handleDeleteFile} style={{ ...menuBtnStyle, color: "#ff5555" }}>
-            🗑️ Delete
+            <Icon name={`minus-fill`} /> Delete
           </button>
         </div>
       )}

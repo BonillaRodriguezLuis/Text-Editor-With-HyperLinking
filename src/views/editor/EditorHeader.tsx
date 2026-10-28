@@ -1,5 +1,5 @@
 import React from "react";
-
+import { Icon } from "../../components/Icon";
 interface EditorHeaderProps {
   filePath: string;
   isTxt: boolean;
@@ -9,12 +9,6 @@ interface EditorHeaderProps {
   onClosePane?: () => void;
 }
 
-/**
- * Renders the top bar of the MarkdownEditorPane containing:
- * - The close pane button ('✕')
- * - The active file path (truncated with ellipsis on narrow split panes)
- * - Either the 'Convert to .md' action (for .txt files) or the Raw/Preview toggle (for .md files)
- */
 export const EditorHeader: React.FC<EditorHeaderProps> = ({
   filePath,
   isTxt,
@@ -38,7 +32,6 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
         flexShrink: 0,
       }}
     >
-      {/* Left section: Close button and single-line truncated file path */}
       <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, minWidth: 0 }}>
         {onClosePane && (
           <button
@@ -48,14 +41,14 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               border: "none",
               color: "var(--text-color)",
               cursor: "pointer",
-              fontSize: "14px",
-              fontWeight: "bold",
               padding: "0 4px",
               flexShrink: 0,
+              display: "flex",
+              alignItems: "center",
             }}
             title="Close Pane"
           >
-            ✕
+            <Icon name="minus-fill" size="14px" />
           </button>
         )}
         <span
@@ -74,7 +67,6 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
         </span>
       </div>
 
-      {/* Right section: Mode toggle or file conversion button */}
       <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
         {isTxt && onConvertToMd && (
           <button
@@ -109,10 +101,17 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               fontSize: "11px",
               fontWeight: 600,
               flexShrink: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
             }}
             title="Toggle Raw Markdown Source View"
           >
-            {isRawView ? "👁️ Preview Mode" : "📝 Raw Markdown"}
+            {isRawView ? (
+              <><Icon name="book-open-fill" size="14px" /> Preview Mode</>
+            ) : (
+              <><Icon name="file-md-fill" size="14px" /> Raw Markdown</>
+            )}
           </button>
         )}
       </div>

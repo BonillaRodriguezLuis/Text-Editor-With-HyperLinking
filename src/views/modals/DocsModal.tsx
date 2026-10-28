@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Icon } from "../../components/Icon";
 
 interface DocsModalProps {
   isLight: boolean;
@@ -14,6 +15,7 @@ interface DocsModalProps {
 export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
   // Controls which documentation section is currently displayed when clicking the links below the title
   const [activeSection, setActiveSection] = useState<"user" | "files">("user");
+  const iconSuffix = isLight ? "-light" : "-fill";
 
   const cardBg = isLight ? "#f8f9fa" : "#1e1e1e";
   const borderCol = isLight ? "#d1d5da" : "#3a3d41";
@@ -94,8 +96,8 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "16px", fontWeight: 700, color: isLight ? "#24292e" : "#ffffff" }}>
-              📖 Note Taker Documentation
+            <span style={{ fontSize: "16px", fontWeight: 700, color: isLight ? "#24292e" : "#ffffff", display: "flex", alignItems: "center", gap: "8px" }}>
+              <Icon name={`book-open${iconSuffix}`} size="18px" /> Note Taker Documentation
             </span>
             <button
               onClick={onClose}
@@ -106,6 +108,8 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                 cursor: "pointer",
                 fontSize: "16px",
                 fontWeight: "bold",
+                display: "flex",
+                alignItems: "center",
               }}
               title="Close Documentation"
             >
@@ -130,9 +134,12 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                 fontWeight: 600,
                 border: `1px solid ${activeSection === "user" ? "#0e639c" : borderCol}`,
                 cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
               }}
             >
-              📘 1. User Documentation (Current & Future Capabilities)
+              <Icon name={`file-md${iconSuffix}`} size="14px" /> 1. User Documentation (Current & Future Capabilities)
             </a>
 
             <a
@@ -150,9 +157,12 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                 fontWeight: 600,
                 border: `1px solid ${activeSection === "files" ? "#0e639c" : borderCol}`,
                 cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
               }}
             >
-              🗂️ 2. Groupmate Codebase Guide (.tsx & .ts File Reference)
+              <Icon name={`folder-open${iconSuffix}`} size="14px" /> 2. Groupmate Codebase Guide (.tsx & .ts File Reference)
             </a>
           </div>
         </div>
@@ -185,7 +195,7 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                 <h3 style={{ marginTop: 0, color: accentColor }}>1. Compatible Markdown Syntax</h3>
                 <p style={{ margin: "4px 0 10px 0" }}>
                   You can type standard Markdown directly in <strong>Preview Mode</strong> (live WYSIWYG rendering) or
-                  switch to <strong>📝 Raw Markdown</strong> mode to edit the underlying UTF-8 source text:
+                  switch to <strong>Raw Markdown</strong> mode to edit the underlying UTF-8 source text:
                 </p>
                 <table style={tableStyle}>
                   <thead>
@@ -204,32 +214,52 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                     <tr>
                       <td style={thTdStyle}><strong>Bold / Italic / Strike</strong></td>
                       <td style={thTdStyle}><span style={codeBadgeStyle}>**bold**</span>, <span style={codeBadgeStyle}>*italic*</span>, <span style={codeBadgeStyle}>~~strike~~</span></td>
-                      <td style={thTdStyle}><b>B</b>, <i>I</i>, <s>S</s> buttons or Right-Click Menu</td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", gap: "6px", alignItems: "center" }}>
+                          <Icon name={`text-b${iconSuffix}`} size="14px" />, <Icon name={`text-italic${iconSuffix}`} size="14px" />, <Icon name={`text-strikethrough${iconSuffix}`} size="14px" /> buttons or Right-Click Menu
+                        </span>
+                      </td>
                     </tr>
                     <tr>
                       <td style={thTdStyle}><strong>Blockquote</strong></td>
                       <td style={thTdStyle}><span style={codeBadgeStyle}>&gt; Quoted text</span></td>
-                      <td style={thTdStyle}>“ Quote button</td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", gap: "4px", alignItems: "center" }}>
+                          <Icon name={`quotes${iconSuffix}`} size="14px" /> Quote button
+                        </span>
+                      </td>
                     </tr>
                     <tr>
                       <td style={thTdStyle}><strong>Lists</strong></td>
                       <td style={thTdStyle}><span style={codeBadgeStyle}>- Bullet item</span> or <span style={codeBadgeStyle}>1. Numbered item</span></td>
-                      <td style={thTdStyle}>• Bullet / 1. Num buttons</td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", gap: "4px", alignItems: "center" }}>
+                          <Icon name={`list-bullets${iconSuffix}`} size="14px" /> Bullet / <Icon name={`list-numbers${iconSuffix}`} size="14px" /> Num buttons
+                        </span>
+                      </td>
                     </tr>
                     <tr>
                       <td style={thTdStyle}><strong>Code (Inline & Block)</strong></td>
                       <td style={thTdStyle}><span style={codeBadgeStyle}>`inline code`</span> or fenced <span style={codeBadgeStyle}>```code block```</span></td>
-                      <td style={thTdStyle}>`code` and &lt;/&gt; buttons</td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", gap: "4px", alignItems: "center" }}>
+                          <Icon name={`code${iconSuffix}`} size="14px" /> code &amp; Block buttons
+                        </span>
+                      </td>
                     </tr>
                     <tr>
                       <td style={thTdStyle}><strong>Horizontal Rule</strong></td>
                       <td style={thTdStyle}><span style={codeBadgeStyle}>---</span> or <span style={codeBadgeStyle}>***</span></td>
-                      <td style={thTdStyle}>― HR button</td>
+                      <td style={thTdStyle}>HR button</td>
                     </tr>
                     <tr>
                       <td style={thTdStyle}><strong>Links & Images</strong></td>
                       <td style={thTdStyle}><span style={codeBadgeStyle}>[Title](https://...)</span> &amp; <span style={codeBadgeStyle}>![Alt](path.png)</span></td>
-                      <td style={thTdStyle}>🔗 URL Link &amp; 🖼️ Image dropdowns</td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", gap: "4px", alignItems: "center" }}>
+                          <Icon name={`link${iconSuffix}`} size="14px" /> URL Link &amp; <Icon name={`image-square${iconSuffix}`} size="14px" /> Image dropdowns
+                        </span>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
@@ -240,8 +270,8 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                 <h3 style={{ marginTop: 0, color: accentColor }}>2. Compatible HTML Code in Raw Markdown</h3>
                 <p style={{ margin: "4px 0 10px 0" }}>
                   Because the editor is powered by TipTap/ProseMirror with HTML-aware Markdown serialization, you can
-                  write inline HTML tags inside <strong>📝 Raw Markdown</strong> mode and they will render seamlessly in
-                  <strong> 👁️ Preview Mode</strong>:
+                  write inline HTML tags inside <strong>Raw Markdown</strong> mode and they will render seamlessly in
+                  <strong> Preview Mode</strong>:
                 </p>
                 <ul style={{ margin: 0, paddingLeft: "20px" }}>
                   <li>
@@ -283,14 +313,22 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                   <tbody>
                     <tr>
                       <td style={thTdStyle}><strong>Markdown (<span style={codeBadgeStyle}>.md</span>)</strong></td>
-                      <td style={thTdStyle}>✅ <strong>Current</strong></td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                          <Icon name={`check-fat${iconSuffix}`} size="14px" /> <strong>Current</strong>
+                        </span>
+                      </td>
                       <td style={thTdStyle}>
                         Full WYSIWYG &amp; Raw Markdown editing, split-pane viewing, auto-saving, and file referencing.
                       </td>
                     </tr>
                     <tr>
                       <td style={thTdStyle}><strong>Plain Text (<span style={codeBadgeStyle}>.txt</span>)</strong></td>
-                      <td style={thTdStyle}>✅ <strong>Current</strong> + 🚀 <strong>Future</strong></td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                          <Icon name={`check-fat${iconSuffix}`} size="14px" /> <strong>Current</strong> + <Icon name={`arrow-fat-line-right${iconSuffix}`} size="14px" /> <strong>Future</strong>
+                        </span>
+                      </td>
                       <td style={thTdStyle}>
                         <strong>Current:</strong> Dedicated plain-text editor view with 1-click <strong>Convert to .md</strong> button.<br />
                         <strong>Future (Iteration 2):</strong> Line-numbered reference viewer supporting deep links via{" "}
@@ -299,7 +337,11 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                     </tr>
                     <tr>
                       <td style={thTdStyle}><strong>Images (<span style={codeBadgeStyle}>.png, .jpg, .jpeg</span>)</strong></td>
-                      <td style={thTdStyle}>✅ <strong>Current</strong> + 🚀 <strong>Future</strong></td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                          <Icon name={`check-fat${iconSuffix}`} size="14px" /> <strong>Current</strong> + <Icon name={`arrow-fat-line-right${iconSuffix}`} size="14px" /> <strong>Future</strong>
+                        </span>
+                      </td>
                       <td style={thTdStyle}>
                         <strong>Current:</strong> Inline image embedding via local file picker (<em>From Path</em>) or Markdown template.<br />
                         <strong>Future (Iteration 2/3):</strong> Pan/zoom split-pane viewer with coordinate bounding-box highlights via{" "}
@@ -308,7 +350,11 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                     </tr>
                     <tr>
                       <td style={thTdStyle}><strong>PDF Documents (<span style={codeBadgeStyle}>.pdf</span>)</strong></td>
-                      <td style={thTdStyle}>🚀 <strong>Future (Iteration 3)</strong></td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                          <Icon name={`arrow-fat-line-right${iconSuffix}`} size="14px" /> <strong>Future (Iteration 3)</strong>
+                        </span>
+                      </td>
                       <td style={thTdStyle}>
                         Embedded split-pane PDF reader with 1-click page jumping via{" "}
                         <span style={codeBadgeStyle}>[Page 14](docs/slides.pdf#page=14)</span>.
@@ -316,7 +362,11 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                     </tr>
                     <tr>
                       <td style={thTdStyle}><strong>Video / Audio (<span style={codeBadgeStyle}>.mp4, .mkv</span>)</strong></td>
-                      <td style={thTdStyle}>🚀 <strong>Future (Iteration 3)</strong></td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                          <Icon name={`arrow-fat-line-right${iconSuffix}`} size="14px" /> <strong>Future (Iteration 3)</strong>
+                        </span>
+                      </td>
                       <td style={thTdStyle}>
                         Built-in media player with timestamp capture and automatic playback seeking via{" "}
                         <span style={codeBadgeStyle}>[00:12:45](media/lecture.mp4#t=765)</span>.
@@ -324,7 +374,11 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                     </tr>
                     <tr>
                       <td style={thTdStyle}><strong>Unsupported / Corrupt Files</strong></td>
-                      <td style={thTdStyle}>🚀 <strong>Future (Iteration 4)</strong></td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                          <Icon name={`arrow-fat-line-right${iconSuffix}`} size="14px" /> <strong>Future (Iteration 4)</strong>
+                        </span>
+                      </td>
                       <td style={thTdStyle}>
                         Defensive MIME header &amp; extension sniffing (<span style={codeBadgeStyle}>FileTypeValidator</span>) that prevents crashes and displays an <em>"Open in System Default Application"</em> fallback card.
                       </td>
@@ -338,40 +392,39 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                 <h3 style={{ marginTop: 0, color: accentColor }}>4. Workspace, Protection &amp; Interface Features</h3>
                 <ul style={{ margin: 0, paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "8px" }}>
                   <li>
-                    <strong>🛡️ External File Conflict Protection:</strong> While you are writing in the Note Taker, the{" "}
+                    <strong>External File Conflict Protection:</strong> While you are writing in the Note Taker, the{" "}
                     <span style={codeBadgeStyle}>NoteDocument</span> model tracks the last known disk state. If an external program
                     modifies the file on disk before auto-save flushes, a <strong>Side-by-Side Diff Conflict Modal</strong>{" "}
                     automatically pops up showing the <em>Disk Version</em> vs. <em>Your Current Editor Changes</em> so you can
                     safely choose to discard or overwrite without losing work.
                   </li>
                   <li>
-                    <strong>💾 Auto-Save &amp; Save Status Symbol:</strong> Edits are automatically flushed to disk after
+                    <strong>Auto-Save &amp; Save Status Symbol:</strong> Edits are automatically flushed to disk after
                     inactivity. The sidebar displays a live status indicator in both expanded and collapsed modes:{" "}
                     <span style={{ color: "#4ec9b0", fontWeight: 600 }}>● Green (Saved)</span>,{" "}
                     <span style={{ color: "#dcdcaa", fontWeight: 600 }}>● Yellow (Saving...)</span>, and{" "}
                     <span style={{ color: "#f48771", fontWeight: 600 }}>● Red (Unsaved changes)</span>.
                   </li>
                   <li>
-                    <strong>⭕ Circular (Radial) vs. Linear Quick Format Menu:</strong> Right-clicking anywhere in the
-                    editor opens a quick-formatting menu at your cursor. In <strong>⚙️ Settings</strong>, you can enable the{" "}
+                    <strong>Circular (Radial) vs. Linear Quick Format Menu:</strong> Right-clicking anywhere in the
+                    editor opens a quick-formatting menu at your cursor. In <strong>Settings</strong>, you can enable the{" "}
                     <strong>Experimental Circle Right-Click Menu</strong> to arrange Bold, Italic, Strikethrough, Clear Format, Text Color, and Highlight pickers in a 360° radial wheel.
                   </li>
                   <li>
-                    <strong>▲/▼ Collapsible Formatting Bar:</strong> Click the <span style={codeBadgeStyle}>▲</span> /{" "}
-                    <span style={codeBadgeStyle}>▼</span> button on the far left of the editor toolbar to collapse the formatting
+                    <strong>Collapsible Formatting Bar:</strong> Click the collapse/expand button on the far left of the editor toolbar to collapse the formatting
                     controls into a minimal bar (keeping Undo/Redo accessible) when you want distraction-free writing.
                   </li>
                   <li>
-                    <strong>🎨 Themes &amp; Custom CSS Variables:</strong> Switch between <strong>Dark Theme</strong>,{" "}
+                    <strong>Themes &amp; Custom CSS Variables:</strong> Switch between <strong>Dark Theme</strong>,{" "}
                     <strong>Light Theme</strong>, or <strong>Custom CSS Theme</strong> in Settings, which provides a live CSS editor to override <span style={codeBadgeStyle}>--bg-color</span>, <span style={codeBadgeStyle}>--text-color</span>, <span style={codeBadgeStyle}>--toolbar-bg</span>, and <span style={codeBadgeStyle}>--border-color</span>.
                   </li>
                   <li>
-                    <strong>📁 Parent Folder (<span style={codeBadgeStyle}>📁 ..</span>) &amp; Subfolder Root Zoom (<span style={codeBadgeStyle}>➔</span>):</strong>{" "}
-                    Click <span style={codeBadgeStyle}>📁 ..</span> in the sidebar to move your workspace root up one directory level, or hover over any subfolder in the tree and click the green <span style={codeBadgeStyle}>➔</span> button to focus that subfolder as your active workspace root.
+                    <strong>Parent Folder &amp; Subfolder Root Zoom:</strong>{" "}
+                    Click parent folder in the sidebar to move your workspace root up one directory level, or hover over any subfolder in the tree and click the green button to focus that subfolder as your active workspace root.
                   </li>
                   <li>
-                    <strong>📑 Resizable Split-Screen &amp; Dockable Sidebar:</strong> Right-click any file in the tree and choose{" "}
-                    <strong>Open in Split View</strong> to edit two notes side-by-side with a draggable divider. You can also dock the sidebar to the left or right (<span style={codeBadgeStyle}>⇄</span>) or collapse it (<span style={codeBadgeStyle}>«</span>) into a compact 42px icon rail.
+                    <strong>Resizable Split-Screen &amp; Dockable Sidebar:</strong> Right-click any file in the tree and choose{" "}
+                    <strong>Open in Split View</strong> to edit two notes side-by-side with a draggable divider. You can also dock the sidebar to the left or right or collapse it into a compact 42px icon rail.
                   </li>
                 </ul>
               </div>
@@ -464,7 +517,7 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                 <ul style={{ margin: 0, paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "8px" }}>
                   <li>
                     <span style={codeBadgeStyle}>src/views/SidebarPane.tsx</span> — <strong>Workspace Sidebar View.</strong>{" "}
-                    Renders the left/right dockable and collapsible sidebar, workspace action buttons (<em>Change Workspace</em>, <em>+ New Note</em>, <em>🔄 Refresh</em>, <em>📁 ..</em>), the scrollable tree container, and the bottom auto-save status bar.
+                    Renders the left/right dockable and collapsible sidebar, workspace action buttons, the scrollable tree container, and the bottom auto-save status bar.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/WorkspaceTreePane.tsx</span> — <strong>Directory Tree List Container.</strong>{" "}
@@ -472,36 +525,36 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/FileTreeNode.tsx</span> — <strong>Recursive File/Folder Node View.</strong>{" "}
-                    Renders an individual folder (with expand/collapse toggle and hover <span style={codeBadgeStyle}>➔</span> set-root button) or file item, along with its right-click context menu (<em>Open in Split View</em>, <em>Reference File</em>, <em>Rename</em>, <em>Delete</em>).
+                    Renders an individual folder or file item, along with its right-click context menu.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/MarkdownEditorPane.tsx</span> — <strong>Editor Orchestrator View.</strong>{" "}
                     Configures the TipTap editor instance, subscribes to <span style={codeBadgeStyle}>NoteDocument</span> via{" "}
-                    <span style={codeBadgeStyle}>NoteObserver</span>, manages Action Clarifier toast notifications, and coordinates the subcomponents inside <span style={codeBadgeStyle}>src/views/editor/</span>.
+                    <span style={codeBadgeStyle}>NoteObserver</span>, and coordinates subcomponents.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/editor/EditorHeader.tsx</span> — <strong>Editor Top Bar.</strong>{" "}
-                    Displays the pane close button (<span style={codeBadgeStyle}>✕</span>), ellipsis-truncated file path, <em>Convert to .md</em> button (for <span style={codeBadgeStyle}>.txt</span> files), and <em>📝 Raw Markdown / 👁️ Preview Mode</em> toggle.
+                    Displays the pane close button, ellipsis-truncated file path, convert button, and view toggles.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/editor/EditorToolbar.tsx</span> — <strong>Collapsible Formatting Toolbar.</strong>{" "}
-                    Contains Undo/Redo, Heading selector, Font Size, Line Spacing, Text Color &amp; Highlight Opacity pickers, inline marks, lists, code blocks, and URL/Image insertion dropdowns.
+                    Contains formatting controls, pickers, lists, code blocks, and insertion dropdowns.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/editor/EditorContextMenu.tsx</span> — <strong>Right-Click Formatting Menu.</strong>{" "}
-                    Renders either the 360° Experimental Radial Menu or the Standard Linear Menu on right-click inside the editor.
+                    Renders either the Radial Menu or the Standard Linear Menu on right-click inside the editor.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/editor/EditorStyles.tsx</span> — <strong>Scoped ProseMirror Styles.</strong>{" "}
-                    Holds shared toolbar button style helpers and the scoped CSS rules for TipTap headings, blockquotes, code blocks, and toast animations.
+                    Holds shared toolbar button style helpers and scoped CSS rules.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/SettingsMenu.tsx</span> — <strong>Settings Modal View.</strong>{" "}
-                    Lets users switch themes (Dark, Light, Custom CSS editor) and toggle the Radial Menu and Action Clarifier toast.
+                    Lets users switch themes and toggle experimental settings.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/modals/ConflictModal.tsx</span> — <strong>External Disk Conflict Diff Modal.</strong>{" "}
-                    Displays the side-by-side comparison when a note is modified outside the app before saving.
+                    Displays side-by-side comparison when a note is modified outside the app.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/modals/DocsModal.tsx</span> — <strong>Documentation Modal View.</strong>{" "}

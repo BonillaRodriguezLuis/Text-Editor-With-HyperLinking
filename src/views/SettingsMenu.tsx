@@ -1,5 +1,6 @@
 import React from "react";
 import { AppSettings } from "./MarkdownEditorPane";
+import { Icon } from "../components/Icon";
 
 interface SettingsMenuProps {
   settings: AppSettings;
@@ -7,17 +8,13 @@ interface SettingsMenuProps {
   onClose: () => void;
 }
 
-/**
- * [MVC View] SettingsMenu
- * Modal overlay allowing the user to configure IDE theme preferences (Dark, Light, Custom CSS),
- * the experimental radial right-click menu, and action clarifier toast notifications.
- */
 export const SettingsMenu: React.FC<SettingsMenuProps> = ({
   settings,
   onSettingsChange,
   onClose,
 }) => {
   const isLight = settings.theme === "light";
+  const iconSuffix = isLight ? "-light" : "-fill";
 
   return (
     <div
@@ -56,12 +53,21 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             fontWeight: 600,
           }}
         >
-          <span>⚙️ IDE Settings & Preferences</span>
+          <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <Icon name={`gear${iconSuffix}`} size="16px" /> IDE Settings & Preferences
+          </span>
           <button
             onClick={onClose}
-            style={{ background: "transparent", color: isLight ? "#586069" : "#aaa", border: "none", cursor: "pointer", fontSize: "16px", fontWeight: "bold" }}
+            style={{
+              background: "transparent",
+              color: isLight ? "#586069" : "#aaa",
+              border: "none",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center"
+            }}
           >
-            ✕
+            <Icon name="minus-fill" size="14px" />
           </button>
         </div>
 
