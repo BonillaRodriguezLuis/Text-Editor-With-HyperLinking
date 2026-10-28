@@ -1,4 +1,6 @@
-# Note taking app - Group 3
+# Note taking app - Group 3 (Version with emoji icons)
+
+## Deprecated for Universal UI enhancement
 
 ## Current Prototype Status (Iteration 1)
 Our application is currently in its initial prototype stage. The following core foundational features have been implemented and are fully functional:
