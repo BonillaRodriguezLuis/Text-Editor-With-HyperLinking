@@ -5,6 +5,7 @@ Our application is currently in its initial prototype stage. The following core 
 * **Workspace Shell**: Users can open local folders to set up their workspace.
 * **File Tree Navigation**: A dedicated sidebar with a recursive, collapsible directory tree to browse workspace files.
 * **Markdown (.md) Note Editing**: A fully functional Markdown editor supporting rich-text formatting, split-pane views, and automatic background saving.
+* **UI Refinement**: Replaced raw Unicode and emoji interface icons with scalable vector graphics (SVGs) to guarantee consistent cross-platform rendering across Windows, macOS, and Linux distributions.
 
 ## Planned Features (Not Yet Implemented)
 The following features from our system scope are scheduled for upcoming development iterations and are **not yet supported** in the current build:
@@ -14,4 +15,3 @@ The following features from our system scope are scheduled for upcoming developm
   * **Documents**: `.pdf`, `.txt`
   * **Video/Audio Media**: `.mp4`, `.mkv`
   * **Images**: `.png`, `.jpg`, `.jpeg`
-* **UI Refinement**: Replace raw Unicode and emoji interface icons with scalable vector graphics (SVGs) to guarantee consistent cross-platform rendering across Windows, macOS, and Linux distributions.
