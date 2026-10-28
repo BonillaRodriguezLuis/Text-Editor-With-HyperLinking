@@ -1,6 +1,6 @@
 # Note taking app - Group 3
 
-## Current Prototype Status (Iteration 1)
+## Current Prototype Status (Iteration 2)
 Our application is currently in its initial prototype stage. The following core foundational features have been implemented and are fully functional:
 * **Workspace Shell**: Users can open local folders to set up their workspace.
 * **File Tree Navigation**: A dedicated sidebar with a recursive, collapsible directory tree to browse workspace files.
