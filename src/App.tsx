@@ -8,6 +8,8 @@ import { DocsModal } from "./views/modals/DocsModal";
 import { ConflictModal, ConflictData } from "./views/modals/ConflictModal";
 import { NoteDocument, SaveStatus } from "./models/NoteDocument";
 import { WorkspaceManager } from "./services/WorkspaceManager";
+import { NavigationController } from "./controllers/NavigationController";
+import { SourceViewerPane } from "./views/SourceViewerPane";
 import "./App.css";
 
 
@@ -23,15 +25,20 @@ export default function App() {
   const [conflictData, setConflictData] = useState<ConflictData | null>(null);
 
   // Instantiate MVC Model and Controller once per lifecycle
-  const { workspaceModel, workspaceController } = useMemo(() => {
-    const model = new WorkspaceDirectory();
-    const controller = new WorkspaceController(model, triggerRender);
+  const { workspaceModel, workspaceController, navigationController } = useMemo(() => {
+  const model = new WorkspaceDirectory();
+  const controller = new WorkspaceController(model, triggerRender);
+  const navController = new NavigationController(triggerRender);
 
     controller.setConflictHandler((localContent, diskContent, resolve) => {
       setConflictData({ localContent, diskContent, resolve });
     });
 
-    return { workspaceModel: model, workspaceController: controller };
+    return {
+      workspaceModel: model,
+      workspaceController: controller,
+      navigationController: navController,
+    };
   }, []);
 
   // Sidebar & Split-Pane Layout State
@@ -72,10 +79,11 @@ export default function App() {
     localStorage.setItem("ide_settings", JSON.stringify(settings));
   }, [settings]);
 
-  const rootPath = workspaceModel.getRoot();
+const rootPath = workspaceModel.getRoot();
   const fileTree = workspaceModel.getTree();
   const activeNote = workspaceController.getActiveNote();
   const isLoading = workspaceController.isLoading();
+  const activeMediaSource = navigationController.getActiveMediaSource();
 
   // Sync active note from controller to the primary (left) editor pane
   useEffect(() => {
@@ -113,14 +121,55 @@ export default function App() {
     }
   };
 
+ const handleSelectFile = async (node: FileNode) => {
+    if (node.isDirectory) return;
+    if (WorkspaceManager.isMediaFile(node.path)) {
+      await navigationController.openMediaFile(node.path);
+    } else {
+      await workspaceController.openFileNode(node);
+    }
+  };
+
   const handleOpenSplitView = async (node: FileNode) => {
     if (node.isDirectory) return;
+    if (WorkspaceManager.isMediaFile(node.path)) {
+      await navigationController.openMediaFile(node.path);
+      return;
+    }
     try {
       const content = await WorkspaceManager.readFile(node.path);
       const doc = new NoteDocument(node.path, content);
+      navigationController.closeMediaSource();
       setRightNote(doc);
     } catch (err) {
       console.error("Failed to open split view note:", err);
+    }
+  };
+
+  const handleReferenceFile = async (node: FileNode) => {
+    if (node.isDirectory) return;
+    const baseRef = leftNote?.getFilePath() || rootPath || "";
+    const relPath = baseRef ? WorkspaceManager.getRelativePath(baseRef, node.path) : `./${node.name}`;
+    const mode = settings.mediaReferenceMode || "split";
+
+    if (WorkspaceManager.isMediaFile(node.path) && mode === "embed") {
+      // Embed mode: Resolve media URL and embed directly inside the active note
+      const blobUrl = await WorkspaceManager.readBinaryFileAsUrl(node.path);
+      const embedSnippet = WorkspaceManager.isVideoFile(node.path)
+        ? `\n<video src="${blobUrl}" title="${node.name}" controls></video>\n`
+        : `\n![${node.name}](${blobUrl})\n`;
+
+      await navigator.clipboard.writeText(embedSnippet.trim());
+      if (leftNote) {
+        leftNote.updateContent(leftNote.getContent() + embedSnippet);
+      }
+    } else {
+      // Split-pane mode: Copy standard Markdown reference link and open in SourceViewerPane
+      const markdownLink = `[${node.name}](${relPath})`;
+      await navigator.clipboard.writeText(markdownLink);
+      if (WorkspaceManager.isMediaFile(node.path)) {
+        await navigationController.openMediaFile(node.path);
+      }
     }
   };
 
@@ -218,8 +267,9 @@ export default function App() {
         onCreateNewFile={handleCreateNewFile}
         onRefreshWorkspace={() => workspaceController.refreshWorkspace()}
         onOpenParentFolder={() => workspaceController.openParentFolder()}
-        onSelectFile={(node) => workspaceController.openFileNode(node)}
+        onSelectFile={handleSelectFile}
         onOpenSplitView={handleOpenSplitView}
+        onReferenceFile={handleReferenceFile}
         onSetRootFolder={(path) => workspaceController.setWorkspaceRoot(path)}
         onShowDocs={() => setShowDocsModal(true)}
         onShowSettings={() => setShowSettingsModal(true)}
@@ -258,13 +308,13 @@ export default function App() {
           boxSizing: "border-box",
         }}
       >
-        {leftNote || rightNote ? (
+        {leftNote || rightNote || activeMediaSource ? (
           <>
             {leftNote && (
               <div
                 style={{
-                  width: rightNote ? `${leftPaneWidthPercent}%` : "100%",
-                  flex: rightNote ? `0 0 ${leftPaneWidthPercent}%` : 1,
+                  width: rightNote || activeMediaSource ? `${leftPaneWidthPercent}%` : "100%",
+                  flex: rightNote || activeMediaSource ? `0 0 ${leftPaneWidthPercent}%` : 1,
                   display: "flex",
                   flexDirection: "column",
                   minWidth: "200px",
@@ -278,13 +328,16 @@ export default function App() {
                   note={leftNote}
                   onConvertToMd={() => workspaceController.convertActiveTxtToMd()}
                   onClosePane={() => setLeftNote(null)}
+                  onOpenMediaLink={(href) =>
+                    navigationController.handleLinkNavigation(leftNote.getFilePath(), href)
+                  }
                   settings={settings}
                 />
               </div>
             )}
 
             {/* Split-Pane Resizable Divider */}
-            {leftNote && rightNote && (
+            {leftNote && (rightNote || activeMediaSource) && (
               <div
                 onMouseDown={startPaneResizing}
                 title="Drag to resize panes"
@@ -301,7 +354,8 @@ export default function App() {
               />
             )}
 
-            {rightNote && (
+            {/* Right Pane: Either SourceViewerPane for Media or Secondary Note */}
+            {activeMediaSource ? (
               <div
                 style={{
                   flex: 1,
@@ -313,13 +367,34 @@ export default function App() {
                   position: "relative",
                 }}
               >
-                <MarkdownEditorPane
-                  key={`split-${rightNote.getFilePath()}`}
-                  note={rightNote}
-                  onClosePane={() => setRightNote(null)}
+                <SourceViewerPane
+                  key={activeMediaSource.getFilePath()}
+                  source={activeMediaSource}
+                  onClosePane={() => navigationController.closeMediaSource()}
                   settings={settings}
                 />
               </div>
+            ) : (
+              rightNote && (
+                <div
+                  style={{
+                    flex: 1,
+                    display: "flex",
+                    flexDirection: "column",
+                    minWidth: "200px",
+                    height: "100%",
+                    overflow: "hidden",
+                    position: "relative",
+                  }}
+                >
+                  <MarkdownEditorPane
+                    key={`split-${rightNote.getFilePath()}`}
+                    note={rightNote}
+                    onClosePane={() => setRightNote(null)}
+                    settings={settings}
+                  />
+                </div>
+              )
             )}
           </>
         ) : (

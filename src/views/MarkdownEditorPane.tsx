@@ -11,8 +11,8 @@ import { EditorStyles } from "./editor/EditorStyles";
 import { EditorHeader } from "./editor/EditorHeader";
 import { EditorToolbar } from "./editor/EditorToolbar";
 import { EditorContextMenu } from "./editor/EditorContextMenu";
-
 import "@tiptap/core";
+import { Node, mergeAttributes } from "@tiptap/core";
 
 declare module "@tiptap/core" {
   interface Storage {
@@ -30,14 +30,56 @@ export interface AppSettings {
   customCss?: string;
   useRadialMenu: boolean;
   showActionClarifier: boolean;
+  mediaReferenceMode?: "split" | "embed";
 }
 
 interface MarkdownEditorPaneProps {
   note: NoteDocument;
   onConvertToMd?: () => void;
   onClosePane?: () => void;
+  onOpenMediaLink?: (href: string) => void;
   settings?: AppSettings;
 }
+
+const VideoExtension = Node.create({
+  name: "video",
+  group: "block",
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      src: { default: null },
+      title: { default: null },
+      controls: { default: true },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "video" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "video",
+      mergeAttributes(HTMLAttributes, {
+        controls: "true",
+        style: "max-width: 100%; max-height: 360px; border-radius: 4px; display: block; margin: 8px 0; background: #000;",
+      }),
+    ];
+  },
+
+  addStorage() {
+    return {
+      markdown: {
+        serialize(state: any, node: any) {
+          state.write(`<video src="${node.attrs.src || ""}" title="${node.attrs.title || ""}" controls></video>\n\n`);
+        },
+        parse: {},
+      },
+    };
+  },
+});
 
 /**
  * Helper to parse hex (with optional 8-digit alpha) or rgb/rgba color strings
@@ -82,6 +124,7 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
   note,
   onConvertToMd,
   onClosePane,
+  onOpenMediaLink,
   settings = defaultSettings,
 }) => {
   const [content, setContent] = useState<string>(note.getContent());
@@ -143,10 +186,13 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
         link: { openOnClick: false },
       }),
       Image,
+      VideoExtension,
       TextStyle,
       Color,
       Highlight.configure({ multicolor: true }),
-      Markdown,
+      Markdown.configure({
+        html: true,
+      }),
     ],
     content: note.getContent(),
     editorProps: {
@@ -155,6 +201,16 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
           event.preventDefault();
           setContextMenu({ x: event.clientX, y: event.clientY, show: true });
           return true;
+        },
+        click: (_view, event) => {
+          const target = event.target as HTMLElement;
+          const anchor = target.closest("a");
+          if (anchor && anchor.getAttribute("href") && onOpenMediaLink) {
+            event.preventDefault();
+            onOpenMediaLink(anchor.getAttribute("href")!);
+            return true;
+          }
+          return false;
         },
       },
     },
