@@ -27,6 +27,7 @@ interface SidebarPaneProps {
   onSetRootFolder: (path: string) => void;
   onShowDocs: () => void;
   onShowSettings: () => void;
+  onReferenceFile?: (node: FileNode) => void;
 }
 
 const headerCtrlBtnStyle: React.CSSProperties = {
@@ -87,6 +88,7 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
   onOpenParentFolder,
   onSelectFile,
   onOpenSplitView,
+  onReferenceFile,
   onSetRootFolder,
   onShowDocs,
   onShowSettings,
@@ -308,6 +310,7 @@ export const SidebarPane: React.FC<SidebarPaneProps> = ({
                 activeFilePath={activeFilePath}
                 onSelectFile={onSelectFile}
                 onOpenSplitView={onOpenSplitView}
+                onReferenceFile={onReferenceFile}
                 onSetRootFolder={onSetRootFolder}
                 isLoading={isLoading}
                 theme={settings.theme === "light" ? "light" : "dark"}

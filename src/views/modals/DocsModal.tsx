@@ -13,7 +13,6 @@ interface DocsModalProps {
  * 2. Developer File Reference (Detailed breakdown of every .tsx and .ts file for groupmates)
  */
 export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
-  // Controls which documentation section is currently displayed when clicking the links below the title
   const [activeSection, setActiveSection] = useState<"user" | "files">("user");
   const iconSuffix = isLight ? "-light" : "-fill";
 
@@ -96,7 +95,16 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "16px", fontWeight: 700, color: isLight ? "#24292e" : "#ffffff", display: "flex", alignItems: "center", gap: "8px" }}>
+            <span
+              style={{
+                fontSize: "16px",
+                fontWeight: 700,
+                color: isLight ? "#24292e" : "#ffffff",
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+              }}
+            >
               <Icon name={`book-open${iconSuffix}`} size="18px" /> Note Taker Documentation
             </span>
             <button
@@ -186,8 +194,8 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                 User Guide: Current & Future Capabilities
               </h2>
               <p style={{ color: subTextColor, marginTop: 0 }}>
-                A fast, local-first Markdown environment built for organizing coursework through workspace directories
-                and deep-linking directly to multimedia references.
+                A fast, local-first Markdown environment built for organizing coursework through workspace directories,
+                viewing multimedia side-by-side or inline, and deep-linking directly to reference sources.
               </p>
 
               {/* 1. Compatible Markdown Syntax */}
@@ -253,11 +261,11 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                       <td style={thTdStyle}>HR button</td>
                     </tr>
                     <tr>
-                      <td style={thTdStyle}><strong>Links & Images</strong></td>
-                      <td style={thTdStyle}><span style={codeBadgeStyle}>[Title](https://...)</span> &amp; <span style={codeBadgeStyle}>![Alt](path.png)</span></td>
+                      <td style={thTdStyle}><strong>Links &amp; Media</strong></td>
+                      <td style={thTdStyle}><span style={codeBadgeStyle}>[Title](./file.mp4)</span> &amp; <span style={codeBadgeStyle}>![Alt](path.png)</span></td>
                       <td style={thTdStyle}>
                         <span style={{ display: "inline-flex", gap: "4px", alignItems: "center" }}>
-                          <Icon name={`link${iconSuffix}`} size="14px" /> URL Link &amp; <Icon name={`image-square${iconSuffix}`} size="14px" /> Image dropdowns
+                          <Icon name={`link${iconSuffix}`} size="14px" /> URL Link, <Icon name={`image-square${iconSuffix}`} size="14px" /> Image dropdown, or Right-Click Tree Node → <em>Reference File</em>
                         </span>
                       </td>
                     </tr>
@@ -283,9 +291,13 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                     <span style={codeBadgeStyle}>&lt;mark data-color="#ffeb3b80" style="background-color: #ffeb3b80"&gt;Highlighted&lt;/mark&gt;</span>
                   </li>
                   <li>
-                    <strong>Hyperlinks &amp; Images:</strong>{" "}
-                    <span style={codeBadgeStyle}>&lt;a href="https://example.com"&gt;Link&lt;/a&gt;</span> and{" "}
+                    <strong>Embedded Videos &amp; Images:</strong>{" "}
+                    <span style={codeBadgeStyle}>&lt;video src="..." title="clip.mp4" controls&gt;&lt;/video&gt;</span> and{" "}
                     <span style={codeBadgeStyle}>&lt;img src="image.png" alt="diagram" /&gt;</span>
+                  </li>
+                  <li>
+                    <strong>Hyperlinks:</strong>{" "}
+                    <span style={codeBadgeStyle}>&lt;a href="./lecture.mp4"&gt;Lecture Video&lt;/a&gt;</span>
                   </li>
                   <li>
                     <strong>Semantic Formatting Tags:</strong>{" "}
@@ -331,7 +343,7 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                       </td>
                       <td style={thTdStyle}>
                         <strong>Current:</strong> Dedicated plain-text editor view with 1-click <strong>Convert to .md</strong> button.<br />
-                        <strong>Future (Iteration 2):</strong> Line-numbered reference viewer supporting deep links via{" "}
+                        <strong>Future:</strong> Line-numbered reference viewer supporting deep links via{" "}
                         <span style={codeBadgeStyle}>[Line 84](readings/lecture.txt#L84)</span> or <span style={codeBadgeStyle}>#L=84</span>.
                       </td>
                     </tr>
@@ -343,9 +355,22 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                         </span>
                       </td>
                       <td style={thTdStyle}>
-                        <strong>Current:</strong> Inline image embedding via local file picker (<em>From Path</em>) or Markdown template.<br />
-                        <strong>Future (Iteration 2/3):</strong> Pan/zoom split-pane viewer with coordinate bounding-box highlights via{" "}
+                        <strong>Current:</strong> In-app viewing via <span style={codeBadgeStyle}>SourceViewerPane</span> with zoom controls (25%–400%) and resolution display, plus inline editor embedding.<br />
+                        <strong>Future:</strong> Region selection and coordinate bounding-box highlights via{" "}
                         <span style={codeBadgeStyle}>[Diagram](images/pic.png#xywh=240,18,60,60)</span>.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style={thTdStyle}><strong>Video (<span style={codeBadgeStyle}>.mp4, .mkv, .mov</span>)</strong></td>
+                      <td style={thTdStyle}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                          <Icon name={`check-fat${iconSuffix}`} size="14px" /> <strong>Current</strong> + <Icon name={`arrow-fat-line-right${iconSuffix}`} size="14px" /> <strong>Future</strong>
+                        </span>
+                      </td>
+                      <td style={thTdStyle}>
+                        <strong>Current:</strong> Built-in video player in <span style={codeBadgeStyle}>SourceViewerPane</span> and optional inline <span style={codeBadgeStyle}>&lt;video&gt;</span> embedding inside the editor.<br />
+                        <strong>Future:</strong> Timestamp capture and automatic playback seeking via{" "}
+                        <span style={codeBadgeStyle}>[00:12:45](media/lecture.mp4#t=765)</span>.
                       </td>
                     </tr>
                     <tr>
@@ -358,18 +383,6 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                       <td style={thTdStyle}>
                         Embedded split-pane PDF reader with 1-click page jumping via{" "}
                         <span style={codeBadgeStyle}>[Page 14](docs/slides.pdf#page=14)</span>.
-                      </td>
-                    </tr>
-                    <tr>
-                      <td style={thTdStyle}><strong>Video / Audio (<span style={codeBadgeStyle}>.mp4, .mkv</span>)</strong></td>
-                      <td style={thTdStyle}>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                          <Icon name={`arrow-fat-line-right${iconSuffix}`} size="14px" /> <strong>Future (Iteration 3)</strong>
-                        </span>
-                      </td>
-                      <td style={thTdStyle}>
-                        Built-in media player with timestamp capture and automatic playback seeking via{" "}
-                        <span style={codeBadgeStyle}>[00:12:45](media/lecture.mp4#t=765)</span>.
                       </td>
                     </tr>
                     <tr>
@@ -391,6 +404,9 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
               <div style={sectionCardStyle}>
                 <h3 style={{ marginTop: 0, color: accentColor }}>4. Workspace, Protection &amp; Interface Features</h3>
                 <ul style={{ margin: 0, paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <li>
+                    <strong>Configurable Media Reference Mode (Split Viewer vs. Embed):</strong> In <strong>Settings</strong>, you can set <strong>Media Reference Mode</strong> to either <em>Open Separately (Split Viewer)</em>—which copies a relative Markdown link and opens the video or image in the side-by-side <span style={codeBadgeStyle}>SourceViewerPane</span>—or <em>Embed Inside Editor</em>, which injects an interactive video player or image directly into your active note.
+                  </li>
                   <li>
                     <strong>External File Conflict Protection:</strong> While you are writing in the Note Taker, the{" "}
                     <span style={codeBadgeStyle}>NoteDocument</span> model tracks the last known disk state. If an external program
@@ -424,7 +440,7 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                   </li>
                   <li>
                     <strong>Resizable Split-Screen &amp; Dockable Sidebar:</strong> Right-click any file in the tree and choose{" "}
-                    <strong>Open in Split View</strong> to edit two notes side-by-side with a draggable divider. You can also dock the sidebar to the left or right or collapse it into a compact 42px icon rail.
+                    <strong>Open in Split View</strong> to view notes or multimedia side-by-side with a draggable divider. You can also dock the sidebar to the left or right or collapse it into a compact 42px icon rail.
                   </li>
                 </ul>
               </div>
@@ -439,7 +455,7 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
               </h2>
               <p style={{ color: subTextColor, marginTop: 0 }}>
                 This project strictly follows the <strong>Model-View-Controller (MVC)</strong> architecture paired with
-                the <strong>Observer Pattern</strong> (auto-save &amp; UI synchronization) and the <strong>Facade Pattern</strong>{" "}
+                the <strong>Observer Pattern</strong> (auto-save &amp; UI synchronization) and the <strong>Façade Pattern</strong>{" "}
                 (unified filesystem access). Use this guide to locate where each feature lives.
               </p>
 
@@ -449,9 +465,10 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                 <ul style={{ margin: 0, paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "8px" }}>
                   <li>
                     <span style={codeBadgeStyle}>src/App.tsx</span> — <strong>Root MVC Coordinator &amp; Layout Shell.</strong>{" "}
-                    Instantiates the <span style={codeBadgeStyle}>WorkspaceDirectory</span> (Model) and{" "}
-                    <span style={codeBadgeStyle}>WorkspaceController</span> (Controller), manages global settings in{" "}
-                    <span style={codeBadgeStyle}>localStorage</span>, handles mouse drag listeners for sidebar and split-pane resizing, and renders the <span style={codeBadgeStyle}>SidebarPane</span>, split <span style={codeBadgeStyle}>MarkdownEditorPane</span> instances, and modals.
+                    Instantiates <span style={codeBadgeStyle}>WorkspaceDirectory</span> (Model),{" "}
+                    <span style={codeBadgeStyle}>WorkspaceController</span>, and{" "}
+                    <span style={codeBadgeStyle}>NavigationController</span> (Controllers), manages global settings in{" "}
+                    <span style={codeBadgeStyle}>localStorage</span>, handles mouse drag listeners for sidebar and split-pane resizing, and coordinates <span style={codeBadgeStyle}>SidebarPane</span>, split <span style={codeBadgeStyle}>MarkdownEditorPane</span> instances, <span style={codeBadgeStyle}>SourceViewerPane</span>, and modals.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/App.css</span> — <strong>Global Viewport Reset.</strong>{" "}
@@ -479,11 +496,12 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                     Holds a note's file path, active text buffer, and <span style={codeBadgeStyle}>SaveStatus</span> (<span style={codeBadgeStyle}>"saved" | "saving" | "unsaved"</span>). Implements the <strong>Observer Pattern</strong> (<span style={codeBadgeStyle}>addObserver</span>, <span style={codeBadgeStyle}>removeObserver</span>, <span style={codeBadgeStyle}>notifyObservers</span>) to broadcast changes to views, runs the debounced auto-save timer, and checks disk content before writing to detect external file conflicts.
                   </li>
                   <li>
-                    <span style={codeBadgeStyle}>src/models/AbstractMediaSource.ts</span> — <strong>Polymorphic Media Base Class.</strong>{" "}
+                    <span style={codeBadgeStyle}>src/models/AbstractMediaSource.ts</span> — <strong>Polymorphic Media Class Hierarchy.</strong>{" "}
                     Declares the abstract <span style={codeBadgeStyle}>AbstractMediaSource</span> superclass (<span style={codeBadgeStyle}>load()</span>,{" "}
-                    <span style={codeBadgeStyle}>validate()</span>, <span style={codeBadgeStyle}>seekOffset(anchor)</span>) and the{" "}
-                    <span style={codeBadgeStyle}>Rectangle</span> interface, plus <span style={codeBadgeStyle}>TextDocumentSource</span> for parsing{" "}
-                    <span style={codeBadgeStyle}>#L=</span> line anchors. <em>(Groupmates working on Iteration 3 PDF/Video/Image deep-linking should add <span style={codeBadgeStyle}>PdfDocumentSource</span>, <span style={codeBadgeStyle}>VideoMediaSource</span>, and <span style={codeBadgeStyle}>ImageMediaSource</span> here).</em>
+                    <span style={codeBadgeStyle}>validate()</span>, <span style={codeBadgeStyle}>seekOffset(anchor)</span>, <span style={codeBadgeStyle}>dispose()</span>) and concrete specializations:{" "}
+                    <span style={codeBadgeStyle}>TextDocumentSource</span> (<span style={codeBadgeStyle}>.txt, .md</span>),{" "}
+                    <span style={codeBadgeStyle}>VideoMediaSource</span> (<span style={codeBadgeStyle}>.mp4, .mkv, .mov</span>), and{" "}
+                    <span style={codeBadgeStyle}>ImageMediaSource</span> (<span style={codeBadgeStyle}>.png, .jpg, .jpeg</span>), along with the <span style={codeBadgeStyle}>createMediaSource</span> factory. <em>(Groupmates implementing Iteration 3 deep-linking can fill in <span style={codeBadgeStyle}>seekOffset</span> for <span style={codeBadgeStyle}>#t=</span> and <span style={codeBadgeStyle}>#xywh=</span> and add <span style={codeBadgeStyle}>PdfDocumentSource</span> here).</em>
                   </li>
                 </ul>
               </div>
@@ -495,13 +513,17 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                 </h3>
                 <ul style={{ margin: 0, paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "8px" }}>
                   <li>
-                    <span style={codeBadgeStyle}>src/controllers/WorkspaceController.ts</span> — <strong>Primary MVC Controller.</strong>{" "}
-                    Handles user actions from the UI: selecting a workspace folder, refreshing the file tree, navigating to the parent directory (<span style={codeBadgeStyle}>openParentFolder</span>), opening files (while flushing unsaved edits on the previous note first), creating new <span style={codeBadgeStyle}>.md</span> notes, and converting <span style={codeBadgeStyle}>.txt</span> files into <span style={codeBadgeStyle}>.md</span> notes.
+                    <span style={codeBadgeStyle}>src/controllers/WorkspaceController.ts</span> — <strong>Workspace MVC Controller.</strong>{" "}
+                    Handles workspace folder selection, refreshing the file tree, navigating to the parent directory (<span style={codeBadgeStyle}>openParentFolder</span>), opening text/markdown notes (while flushing unsaved edits first), creating new <span style={codeBadgeStyle}>.md</span> notes, and converting <span style={codeBadgeStyle}>.txt</span> files into <span style={codeBadgeStyle}>.md</span> notes.
+                  </li>
+                  <li>
+                    <span style={codeBadgeStyle}>src/controllers/NavigationController.ts</span> — <strong>Media &amp; Link Navigation MVC Controller.</strong>{" "}
+                    Manages the active <span style={codeBadgeStyle}>AbstractMediaSource</span> instance, loads binary media files for viewing in <span style={codeBadgeStyle}>SourceViewerPane</span>, intercepts Markdown link clicks (<span style={codeBadgeStyle}>handleLinkNavigation</span>), resolves relative paths, and cleans up Blob URLs when closed.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/services/WorkspaceManager.ts</span> — <strong>Filesystem Façade Service.</strong>{" "}
                     Wraps Tauri v2's <span style={codeBadgeStyle}>@tauri-apps/plugin-dialog</span> and{" "}
-                    <span style={codeBadgeStyle}>@tauri-apps/plugin-fs</span> behind clean static methods (<span style={codeBadgeStyle}>pickWorkspaceFolder</span>, <span style={codeBadgeStyle}>scanDirectory</span>, <span style={codeBadgeStyle}>readFile</span>, <span style={codeBadgeStyle}>writeFile</span>, <span style={codeBadgeStyle}>fileExists</span>) and normalizes Windows (<span style={codeBadgeStyle}>\</span>) and POSIX (<span style={codeBadgeStyle}>/</span>) paths.
+                    <span style={codeBadgeStyle}>@tauri-apps/plugin-fs</span> behind static methods (<span style={codeBadgeStyle}>pickWorkspaceFolder</span>, <span style={codeBadgeStyle}>scanDirectory</span>, <span style={codeBadgeStyle}>readFile</span>, <span style={codeBadgeStyle}>writeFile</span>, <span style={codeBadgeStyle}>readBinaryFileAsUrl</span>, <span style={codeBadgeStyle}>getRelativePath</span>, <span style={codeBadgeStyle}>resolveRelativePath</span>) and normalizes Windows (<span style={codeBadgeStyle}>\</span>) and POSIX (<span style={codeBadgeStyle}>/</span>) paths.
                   </li>
                 </ul>
               </div>
@@ -525,12 +547,16 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/FileTreeNode.tsx</span> — <strong>Recursive File/Folder Node View.</strong>{" "}
-                    Renders an individual folder or file item, along with its right-click context menu.
+                    Renders an individual folder or file item with format-specific SVG icons (<span style={codeBadgeStyle}>.md, .txt, .pdf, .png/.jpg/.jpeg, .mp4/.mkv/.mov</span>) and its right-click context menu (<em>Open in Split View</em>, <em>Reference File</em>, <em>Rename</em>, <em>Delete</em>).
+                  </li>
+                  <li>
+                    <span style={codeBadgeStyle}>src/views/SourceViewerPane.tsx</span> — <strong>Multimedia Split-Screen Viewer.</strong>{" "}
+                    Renders <span style={codeBadgeStyle}>VideoMediaSource</span> files in an HTML5 video player (with duration display) and <span style={codeBadgeStyle}>ImageMediaSource</span> files in an interactive zoomable canvas (with natural pixel dimensions).
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/MarkdownEditorPane.tsx</span> — <strong>Editor Orchestrator View.</strong>{" "}
-                    Configures the TipTap editor instance, subscribes to <span style={codeBadgeStyle}>NoteDocument</span> via{" "}
-                    <span style={codeBadgeStyle}>NoteObserver</span>, and coordinates subcomponents.
+                    Configures the TipTap editor instance (including the custom <span style={codeBadgeStyle}>VideoExtension</span> node and link click interception), subscribes to <span style={codeBadgeStyle}>NoteDocument</span> via{" "}
+                    <span style={codeBadgeStyle}>NoteObserver</span>, and coordinates editor subcomponents.
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/editor/EditorHeader.tsx</span> — <strong>Editor Top Bar.</strong>{" "}
@@ -550,7 +576,7 @@ export const DocsModal: React.FC<DocsModalProps> = ({ isLight, onClose }) => {
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/SettingsMenu.tsx</span> — <strong>Settings Modal View.</strong>{" "}
-                    Lets users switch themes and toggle experimental settings.
+                    Lets users switch themes, toggle the radial menu and toast clarifiers, and configure <strong>Media Reference Mode</strong> (split viewer vs. inline editor embedding).
                   </li>
                   <li>
                     <span style={codeBadgeStyle}>src/views/modals/ConflictModal.tsx</span> — <strong>External Disk Conflict Diff Modal.</strong>{" "}

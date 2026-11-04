@@ -7,6 +7,7 @@ interface WorkspaceTreePaneProps {
   activeFilePath: string | null;
   onSelectFile: (node: FileNode) => void;
   onOpenSplitView?: (node: FileNode) => void;
+  onReferenceFile?: (node: FileNode) => void; // <-- Add to interface
   onSetRootFolder: (folderPath: string) => void;
   isLoading: boolean;
   theme?: "dark" | "light";
@@ -21,6 +22,7 @@ export const WorkspaceTreePane: React.FC<WorkspaceTreePaneProps> = ({
   activeFilePath,
   onSelectFile,
   onOpenSplitView,
+  onReferenceFile,
   onSetRootFolder,
   isLoading,
   theme = "dark",
@@ -46,6 +48,7 @@ export const WorkspaceTreePane: React.FC<WorkspaceTreePaneProps> = ({
           activeFilePath={activeFilePath}
           onSelectFile={onSelectFile}
           onOpenSplitView={onOpenSplitView}
+          onReferenceFile={onReferenceFile} // <-- Pass to FileTreeNode
           onSetRootFolder={onSetRootFolder}
           isLoading={isLoading}
           theme={theme}

@@ -3,24 +3,29 @@ import { FileNode } from "../models/WorkspaceDirectory";
 import { WorkspaceTreePane } from "./WorkspaceTreePane";
 import { Icon } from "../components/Icon";
 
+// Inside src/views/FileTreeNode.tsx
 export interface FileTreeNodeProps {
   node: FileNode;
   activeFilePath: string | null;
   onSelectFile: (node: FileNode) => void;
   onOpenSplitView?: (node: FileNode) => void;
+  onReferenceFile?: (node: FileNode) => void; // <-- Added callback
   onSetRootFolder: (folderPath: string) => void;
   isLoading: boolean;
   theme?: "dark" | "light";
 }
-
 
 const getFileIcon = (name: string, suffix: string): string => {
   const lower = name.toLowerCase();
   if (lower.endsWith(".md")) return `file-md${suffix}`;
   if (lower.endsWith(".txt")) return `file-txt${suffix}`;
   if (lower.endsWith(".pdf")) return `file-pdf${suffix}`;
-  if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return `image-square${suffix}`;
-  if (lower.endsWith(".mp4") || lower.endsWith(".mkv")) return `file-video${suffix}`;
+  if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+    return `image-square${suffix}`;
+  }
+  if (lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".mov")) {
+    return `file-video${suffix}`;
+  }
   return `file-html${suffix}`;
 };
 
@@ -43,6 +48,7 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
   activeFilePath,
   onSelectFile,
   onOpenSplitView,
+  onReferenceFile,
   onSetRootFolder,
   isLoading,
   theme,
@@ -84,8 +90,12 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
 
   const handleReferenceFile = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const markdownLink = `[${node.name}](./${node.name})`;
-    navigator.clipboard.writeText(markdownLink);
+    if (onReferenceFile) {
+      onReferenceFile(node);
+    } else {
+      const markdownLink = `[${node.name}](./${node.name})`;
+      navigator.clipboard.writeText(markdownLink);
+    }
     setContextMenu((prev) => ({ ...prev, show: false }));
   };
 
@@ -177,6 +187,7 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
               activeFilePath={activeFilePath}
               onSelectFile={onSelectFile}
               onOpenSplitView={onOpenSplitView}
+              onReferenceFile={onReferenceFile} // <-- 2. Pass it down to child folders
               onSetRootFolder={onSetRootFolder}
               isLoading={isLoading}
               theme={theme}
