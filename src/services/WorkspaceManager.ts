@@ -1,11 +1,19 @@
 // src/services/WorkspaceManager.ts
 import { open } from "@tauri-apps/plugin-dialog";
-import { readDir, readTextFile, writeTextFile, exists, readFile } from "@tauri-apps/plugin-fs";
+import {
+  readDir,
+  readTextFile,
+  writeTextFile,
+  exists,
+  readFile,
+  writeFile as writeBinaryFile,
+} from "@tauri-apps/plugin-fs";
 import { FileNode } from "../models/WorkspaceDirectory";
 
 export class WorkspaceManager {
   private static readonly VIDEO_EXTENSIONS = [".mp4", ".mkv", ".mov"];
   private static readonly IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg"];
+  private static readonly PDF_EXTENSIONS = [".pdf"];
   private static readonly TEXT_EXTENSIONS = [".md", ".txt"];
 
   public static normalizePath(p: string): string {
@@ -27,16 +35,26 @@ export class WorkspaceManager {
     return this.IMAGE_EXTENSIONS.some((ext) => lower.endsWith(ext));
   }
 
+  public static isPdfFile(filePath: string): boolean {
+    const lower = filePath.toLowerCase();
+    return this.PDF_EXTENSIONS.some((ext) => lower.endsWith(ext));
+  }
+
+  public static isTextFile(filePath: string): boolean {
+    const lower = filePath.toLowerCase();
+    return this.TEXT_EXTENSIONS.some((ext) => lower.endsWith(ext));
+  }
+
   public static isMediaFile(filePath: string): boolean {
-    return this.isVideoFile(filePath) || this.isImageFile(filePath);
+    return (
+      this.isVideoFile(filePath) ||
+      this.isImageFile(filePath) ||
+      this.isPdfFile(filePath)
+    );
   }
 
   public static isSupportedFile(filePath: string): boolean {
-    const lower = filePath.toLowerCase();
-    return (
-      this.TEXT_EXTENSIONS.some((ext) => lower.endsWith(ext)) ||
-      this.isMediaFile(lower)
-    );
+    return this.isTextFile(filePath) || this.isMediaFile(filePath);
   }
 
   public static getMimeType(filePath: string): string {
@@ -46,11 +64,20 @@ export class WorkspaceManager {
     if (lower.endsWith(".mov")) return "video/quicktime";
     if (lower.endsWith(".png")) return "image/png";
     if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+    if (lower.endsWith(".pdf")) return "application/pdf";
     return "application/octet-stream";
   }
 
   /**
-   * Reads a local binary media file off disk and returns an in-app Blob URL.
+   * Reads the leading N bytes of a file for MIME magic number verification.
+   */
+  public static async readHeaderBytes(filePath: string, numBytes: number = 16): Promise<Uint8Array> {
+    const bytes = await readFile(filePath);
+    return bytes.slice(0, numBytes);
+  }
+
+  /**
+   * Reads a local binary media or PDF file off disk and returns an in-app Blob URL.
    */
   public static async readBinaryFileAsUrl(filePath: string): Promise<string> {
     const bytes = await readFile(filePath);
@@ -60,13 +87,22 @@ export class WorkspaceManager {
   }
 
   /**
-   * Computes a relative POSIX path from a directory or file to a target file.
+   * Saves a dragged-and-dropped browser File object into the active workspace root directory.
+   */
+  public static async importDroppedFile(workspaceRoot: string, file: File): Promise<string> {
+    const destPath = this.joinPath(workspaceRoot, file.name);
+    const arrayBuffer = await file.arrayBuffer();
+    await writeBinaryFile(destPath, new Uint8Array(arrayBuffer));
+    return destPath;
+  }
+
+  /**
+   * Computes a portable POSIX relative path from a directory or note file to a target file.
    */
   public static getRelativePath(fromFileOrDir: string, toFile: string): string {
     const normFrom = this.normalizePath(fromFileOrDir);
     const normTo = this.normalizePath(toFile);
     const fromParts = normFrom.split("/");
-    // If fromFileOrDir has an extension, pop the filename to get its parent directory
     if (fromParts[fromParts.length - 1].includes(".")) {
       fromParts.pop();
     }
@@ -83,16 +119,18 @@ export class WorkspaceManager {
   }
 
   /**
-   * Resolves a relative link path against the active note's directory or workspace root.
+   * Resolves a relative Markdown link path against the active note's directory.
    */
   public static resolveRelativePath(baseFilePath: string, relativeLink: string): string {
-    const cleanLink = this.normalizePath(relativeLink).split("#")[0];
+    const cleanLink = decodeURIComponent(this.normalizePath(relativeLink).split("#")[0]);
     if (/^[a-zA-Z]:\//.test(cleanLink) || cleanLink.startsWith("/")) {
       return cleanLink;
     }
 
     const baseParts = this.normalizePath(baseFilePath).split("/");
-    baseParts.pop(); // Remove active note filename
+    if (baseParts[baseParts.length - 1].includes(".")) {
+      baseParts.pop();
+    }
 
     const relParts = cleanLink.split("/");
     for (const part of relParts) {
@@ -112,8 +150,8 @@ export class WorkspaceManager {
   }
 
   /**
-   * Recursively scans a workspace directory for folders, notes (.md, .txt),
-   * videos (.mp4, .mkv, .mov), and images (.png, .jpg, .jpeg).
+   * Recursively scans a workspace directory for folders and files,
+   * sorting directories first followed by files alphabetically.
    */
   public static async scanDirectory(dirPath: string): Promise<FileNode[]> {
     try {
@@ -121,11 +159,12 @@ export class WorkspaceManager {
       const nodes: FileNode[] = [];
 
       for (const entry of entries) {
+        if (entry.name.startsWith(".")) continue; // Skip hidden system/git folders
         const fullPath = this.joinPath(dirPath, entry.name);
         if (entry.isDirectory) {
           const children = await this.scanDirectory(fullPath);
           nodes.push({ name: entry.name, path: fullPath, isDirectory: true, children });
-        } else if (this.isSupportedFile(entry.name)) {
+        } else {
           nodes.push({ name: entry.name, path: fullPath, isDirectory: false });
         }
       }

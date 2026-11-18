@@ -10,25 +10,35 @@ import { NoteDocument, SaveStatus } from "./models/NoteDocument";
 import { WorkspaceManager } from "./services/WorkspaceManager";
 import { NavigationController } from "./controllers/NavigationController";
 import { SourceViewerPane } from "./views/SourceViewerPane";
+import { UnsupportedFilePane } from "./views/UnsupportedFilePane";
+import { FileTypeValidator } from "./models/FileTypeValidator";
 import "./App.css";
-
 
 /**
  * Root Application Component
- * Initializes the MVC WorkspaceDirectory (Model) and WorkspaceController (Controller),
- * coordinates split-pane layout resizing, and renders the primary Views.
+ * Initializes the MVC WorkspaceDirectory (Model), WorkspaceController, and NavigationController,
+ * coordinates split-pane layout resizing, drag-and-drop file imports, active buffer flushing,
+ * and renders the primary Views.
  */
 export default function App() {
   const [, setTick] = useState(0);
   const triggerRender = () => setTick((t) => t + 1);
 
   const [conflictData, setConflictData] = useState<ConflictData | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Instantiate MVC Model and Controller once per lifecycle
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 3000);
+  };
+
+  // Instantiate MVC Model and Controllers once per lifecycle
   const { workspaceModel, workspaceController, navigationController } = useMemo(() => {
-  const model = new WorkspaceDirectory();
-  const controller = new WorkspaceController(model, triggerRender);
-  const navController = new NavigationController(triggerRender);
+    const model = new WorkspaceDirectory();
+    const controller = new WorkspaceController(model, triggerRender);
+    const navController = new NavigationController(triggerRender, showToast);
 
     controller.setConflictHandler((localContent, diskContent, resolve) => {
       setConflictData({ localContent, diskContent, resolve });
@@ -72,6 +82,7 @@ export default function App() {
         "/* Custom Theme CSS Variables */\n:root {\n  --bg-color: #1e1e1e;\n  --text-color: #d4d4d4;\n  --toolbar-bg: #252526;\n  --border-color: #333333;\n}",
       useRadialMenu: false,
       showActionClarifier: true,
+      mediaReferenceMode: "split",
     };
   });
 
@@ -79,11 +90,13 @@ export default function App() {
     localStorage.setItem("ide_settings", JSON.stringify(settings));
   }, [settings]);
 
-const rootPath = workspaceModel.getRoot();
+  const rootPath = workspaceModel.getRoot();
   const fileTree = workspaceModel.getTree();
   const activeNote = workspaceController.getActiveNote();
   const isLoading = workspaceController.isLoading();
   const activeMediaSource = navigationController.getActiveMediaSource();
+  const unsupportedFile = navigationController.getUnsupportedFile();
+  const seekVersion = navigationController.getSeekVersion();
 
   // Sync active note from controller to the primary (left) editor pane
   useEffect(() => {
@@ -114,29 +127,80 @@ const rootPath = workspaceModel.getRoot();
     };
   }, [leftNote, rightNote]);
 
+  // Immediately flush an active note buffer to disk if it has unsaved changes
+  const flushNoteBuffer = async (note: NoteDocument | null) => {
+    if (!note || note.getStatus() === "saved") return;
+    try {
+      if (typeof (note as any).flush === "function") {
+        await (note as any).flush();
+      } else {
+        await WorkspaceManager.writeFile(note.getFilePath(), note.getContent());
+      }
+    } catch (err) {
+      console.error("Failed to flush active note buffer:", err);
+    }
+  };
+
+  // Quality Requirement: Flush active note buffers immediately prior to window close
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      if (leftNote && leftNote.getStatus() !== "saved") {
+        WorkspaceManager.writeFile(leftNote.getFilePath(), leftNote.getContent());
+      }
+      if (rightNote && rightNote.getStatus() !== "saved") {
+        WorkspaceManager.writeFile(rightNote.getFilePath(), rightNote.getContent());
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [leftNote, rightNote]);
+
   const handleCreateNewFile = async () => {
     const fileName = window.prompt("Enter new note name (e.g., lecture-1.md):");
     if (fileName) {
+      await flushNoteBuffer(leftNote);
       await workspaceController.createNewNote(fileName);
     }
   };
 
- const handleSelectFile = async (node: FileNode) => {
+  const handleSelectFile = async (node: FileNode) => {
     if (node.isDirectory) return;
-    if (WorkspaceManager.isMediaFile(node.path)) {
+
+    const validation = await FileTypeValidator.validateFile(node.path);
+    if (!validation.isValid) {
+      await navigationController.openMediaFile(node.path);
+      return;
+    }
+
+    const lower = node.path.toLowerCase();
+    if (WorkspaceManager.isMediaFile(node.path) || (lower.endsWith(".txt") && leftNote)) {
       await navigationController.openMediaFile(node.path);
     } else {
+      await flushNoteBuffer(leftNote);
       await workspaceController.openFileNode(node);
     }
   };
 
   const handleOpenSplitView = async (node: FileNode) => {
     if (node.isDirectory) return;
-    if (WorkspaceManager.isMediaFile(node.path)) {
+
+    const validation = await FileTypeValidator.validateFile(node.path);
+    if (
+      !validation.isValid ||
+      WorkspaceManager.isMediaFile(node.path) ||
+      node.path.toLowerCase().endsWith(".txt")
+    ) {
+      await flushNoteBuffer(rightNote);
+      setRightNote(null);
       await navigationController.openMediaFile(node.path);
       return;
     }
+
     try {
+      await flushNoteBuffer(rightNote);
       const content = await WorkspaceManager.readFile(node.path);
       const doc = new NoteDocument(node.path, content);
       navigationController.closeMediaSource();
@@ -152,8 +216,10 @@ const rootPath = workspaceModel.getRoot();
     const relPath = baseRef ? WorkspaceManager.getRelativePath(baseRef, node.path) : `./${node.name}`;
     const mode = settings.mediaReferenceMode || "split";
 
-    if (WorkspaceManager.isMediaFile(node.path) && mode === "embed") {
-      // Embed mode: Resolve media URL and embed directly inside the active note
+    if (
+      (WorkspaceManager.isVideoFile(node.path) || WorkspaceManager.isImageFile(node.path)) &&
+      mode === "embed"
+    ) {
       const blobUrl = await WorkspaceManager.readBinaryFileAsUrl(node.path);
       const embedSnippet = WorkspaceManager.isVideoFile(node.path)
         ? `\n<video src="${blobUrl}" title="${node.name}" controls></video>\n`
@@ -163,12 +229,43 @@ const rootPath = workspaceModel.getRoot();
       if (leftNote) {
         leftNote.updateContent(leftNote.getContent() + embedSnippet);
       }
+      showToast(`Embedded ${node.name} into note`);
     } else {
-      // Split-pane mode: Copy standard Markdown reference link and open in SourceViewerPane
       const markdownLink = `[${node.name}](${relPath})`;
       await navigator.clipboard.writeText(markdownLink);
-      if (WorkspaceManager.isMediaFile(node.path)) {
+      showToast(`Copied reference link: ${markdownLink}`);
+      if (WorkspaceManager.isMediaFile(node.path) || node.path.toLowerCase().endsWith(".txt")) {
         await navigationController.openMediaFile(node.path);
+      }
+    }
+  };
+
+  // Drag-and-Drop File Import Handler with Defensive Header Validation
+  const handleDropFiles = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!rootPath) {
+      showToast("Open a workspace folder first before dropping files.");
+      return;
+    }
+
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length === 0) return;
+
+    for (const file of files) {
+      try {
+        const importedPath = await WorkspaceManager.importDroppedFile(rootPath, file);
+        await workspaceController.refreshWorkspace();
+        const check = await FileTypeValidator.validateFile(importedPath);
+        if (!check.isValid) {
+          await navigationController.openMediaFile(importedPath);
+        } else {
+          showToast(`Imported "${file.name}" into workspace`);
+        }
+      } catch (err) {
+        console.error("Failed to import dropped file:", err);
+        showToast(`Failed to import "${file.name}"`);
       }
     }
   };
@@ -232,9 +329,22 @@ const rootPath = workspaceModel.getRoot();
   };
 
   const isLight = settings.theme === "light";
+  const hasRightPane = Boolean(rightNote || activeMediaSource || unsupportedFile);
+
+  const activeSourceRelPath =
+    activeMediaSource && (leftNote?.getFilePath() || rootPath)
+      ? WorkspaceManager.getRelativePath(
+          leftNote?.getFilePath() || rootPath!,
+          activeMediaSource.getFilePath()
+        )
+      : activeMediaSource
+      ? `./${activeMediaSource.getTitle()}`
+      : "";
 
   return (
     <div
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={handleDropFiles}
       style={{
         position: "fixed",
         inset: 0,
@@ -248,6 +358,27 @@ const rootPath = workspaceModel.getRoot();
       }}
     >
       <style>{settings.theme === "custom" ? settings.customCss : ""}</style>
+
+      {/* Non-Blocking Toast Indicator for Citations & Link-Rot Warnings */}
+      {toastMessage && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: "28px",
+            right: "28px",
+            backgroundColor: "#0e639c",
+            color: "#ffffff",
+            padding: "8px 16px",
+            borderRadius: "6px",
+            fontSize: "12.5px",
+            fontWeight: 600,
+            zIndex: 9999,
+            boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
+          }}
+        >
+          {toastMessage}
+        </div>
+      )}
 
       {/* Extracted Workspace Sidebar View */}
       <SidebarPane
@@ -293,7 +424,7 @@ const rootPath = workspaceModel.getRoot();
         />
       )}
 
-      {/* Main Multi-Pane Resizable Editor Surface */}
+      {/* Main Multi-Pane Resizable Editor & Source Viewer Surface */}
       <main
         id="main-editor-container"
         style={{
@@ -308,13 +439,13 @@ const rootPath = workspaceModel.getRoot();
           boxSizing: "border-box",
         }}
       >
-        {leftNote || rightNote || activeMediaSource ? (
+        {leftNote || hasRightPane ? (
           <>
             {leftNote && (
               <div
                 style={{
-                  width: rightNote || activeMediaSource ? `${leftPaneWidthPercent}%` : "100%",
-                  flex: rightNote || activeMediaSource ? `0 0 ${leftPaneWidthPercent}%` : 1,
+                  width: hasRightPane ? `${leftPaneWidthPercent}%` : "100%",
+                  flex: hasRightPane ? `0 0 ${leftPaneWidthPercent}%` : 1,
                   display: "flex",
                   flexDirection: "column",
                   minWidth: "200px",
@@ -327,7 +458,10 @@ const rootPath = workspaceModel.getRoot();
                   key={leftNote.getFilePath()}
                   note={leftNote}
                   onConvertToMd={() => workspaceController.convertActiveTxtToMd()}
-                  onClosePane={() => setLeftNote(null)}
+                  onClosePane={async () => {
+                    await flushNoteBuffer(leftNote);
+                    setLeftNote(null);
+                  }}
                   onOpenMediaLink={(href) =>
                     navigationController.handleLinkNavigation(leftNote.getFilePath(), href)
                   }
@@ -337,7 +471,7 @@ const rootPath = workspaceModel.getRoot();
             )}
 
             {/* Split-Pane Resizable Divider */}
-            {leftNote && (rightNote || activeMediaSource) && (
+            {leftNote && hasRightPane && (
               <div
                 onMouseDown={startPaneResizing}
                 title="Drag to resize panes"
@@ -354,8 +488,26 @@ const rootPath = workspaceModel.getRoot();
               />
             )}
 
-            {/* Right Pane: Either SourceViewerPane for Media or Secondary Note */}
-            {activeMediaSource ? (
+            {/* Right Pane: UnsupportedFilePane, SourceViewerPane, or Secondary Note */}
+            {unsupportedFile ? (
+              <div
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  minWidth: "200px",
+                  height: "100%",
+                  overflow: "hidden",
+                  position: "relative",
+                }}
+              >
+                <UnsupportedFilePane
+                  info={unsupportedFile}
+                  onClosePane={() => navigationController.closeMediaSource()}
+                  settings={settings}
+                />
+              </div>
+            ) : activeMediaSource ? (
               <div
                 style={{
                   flex: 1,
@@ -370,7 +522,10 @@ const rootPath = workspaceModel.getRoot();
                 <SourceViewerPane
                   key={activeMediaSource.getFilePath()}
                   source={activeMediaSource}
+                  relativePath={activeSourceRelPath}
+                  seekVersion={seekVersion}
                   onClosePane={() => navigationController.closeMediaSource()}
+                  onCopiedCitation={(link) => showToast(`Copied deep link: ${link}`)}
                   settings={settings}
                 />
               </div>
@@ -390,7 +545,13 @@ const rootPath = workspaceModel.getRoot();
                   <MarkdownEditorPane
                     key={`split-${rightNote.getFilePath()}`}
                     note={rightNote}
-                    onClosePane={() => setRightNote(null)}
+                    onClosePane={async () => {
+                      await flushNoteBuffer(rightNote);
+                      setRightNote(null);
+                    }}
+                    onOpenMediaLink={(href) =>
+                      navigationController.handleLinkNavigation(rightNote.getFilePath(), href)
+                    }
                     settings={settings}
                   />
                 </div>
@@ -410,7 +571,7 @@ const rootPath = workspaceModel.getRoot();
               gap: "10px",
             }}
           >
-            <p>Select a .md file from the workspace tree or create a new note.</p>
+            <p>Select a file from the workspace tree, drag and drop files, or create a new note.</p>
           </div>
         )}
       </main>

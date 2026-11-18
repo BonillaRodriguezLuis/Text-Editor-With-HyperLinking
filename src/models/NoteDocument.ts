@@ -1,44 +1,40 @@
+import { WorkspaceManager } from "../services/WorkspaceManager";
+
 export type SaveStatus = "saved" | "saving" | "unsaved";
 
-/**
- * [Observer Pattern] NoteObserver
- * Interface implemented by Views (such as MarkdownEditorPane and App status bar)
- * to receive automatic notifications when a NoteDocument's content or save state changes.
- */
 export interface NoteObserver {
   onNoteUpdated: (content: string, status: SaveStatus) => void;
 }
 
+export type ConflictHandler = (
+  localContent: string,
+  diskContent: string,
+  resolve: (choice: "keep_local" | "use_disk") => void
+) => void;
+
 /**
  * [MVC Model & Observer Subject] NoteDocument
- * Manages the active Markdown/text buffer, tracks save states, detects external disk conflicts,
- * and automatically flushes changes to disk after keyboard inactivity.
+ * Manages active markdown/text content, debounced 3-second auto-saving, immediate buffer flushing,
+ * external disk conflict detection, and observer notifications.
  */
 export class NoteDocument {
   private filePath: string;
   private content: string;
+  private lastSavedDiskContent: string;
   private status: SaveStatus = "saved";
-  private observers: NoteObserver[] = [];
+  private observers: Set<NoteObserver> = new Set();
   private saveTimeout: ReturnType<typeof setTimeout> | null = null;
-  private lastDiskContent: string;
-  private conflictHandler?: (localContent: string, diskContent: string, resolve: (overwrite: boolean) => void) => void;
+  private conflictHandler?: ConflictHandler;
 
   constructor(
     filePath: string,
-    initialContent: string,
-    conflictHandler?: (localContent: string, diskContent: string, resolve: (overwrite: boolean) => void) => void
+    initialContent: string = "",
+    conflictHandler?: ConflictHandler
   ) {
-    this.filePath = filePath;
+    this.filePath = WorkspaceManager.normalizePath(filePath);
     this.content = initialContent;
-    this.lastDiskContent = initialContent;
+    this.lastSavedDiskContent = initialContent;
     this.conflictHandler = conflictHandler;
-  }
-
-  /**
-   * Registers a callback invoked if the underlying disk file is modified externally before saving.
-   */
-  public setConflictHandler(handler: (localContent: string, diskContent: string, resolve: (overwrite: boolean) => void) => void): void {
-    this.conflictHandler = handler;
   }
 
   public getFilePath(): string {
@@ -53,23 +49,18 @@ export class NoteDocument {
     return this.status;
   }
 
-  /**
-   * Subscribes a NoteObserver to receive state updates.
-   */
+  public setConflictHandler(handler: ConflictHandler): void {
+    this.conflictHandler = handler;
+  }
+
   public addObserver(observer: NoteObserver): void {
-    this.observers.push(observer);
+    this.observers.add(observer);
   }
 
-  /**
-   * Unsubscribes a registered NoteObserver.
-   */
   public removeObserver(observer: NoteObserver): void {
-    this.observers = this.observers.filter((obs) => obs !== observer);
+    this.observers.delete(observer);
   }
 
-  /**
-   * Broadcasts current content and save status to all registered observers.
-   */
   private notifyObservers(): void {
     for (const obs of this.observers) {
       obs.onNoteUpdated(this.content, this.status);
@@ -77,26 +68,27 @@ export class NoteDocument {
   }
 
   /**
-   * Updates the in-memory note buffer and schedules a non-blocking auto-save to disk.
+   * Updates the active note buffer and schedules a non-blocking auto-save after 3 seconds of inactivity.
    */
   public updateContent(newContent: string): void {
-    if (this.content === newContent) return;
+    if (newContent === this.content) return;
     this.content = newContent;
     this.status = "unsaved";
     this.notifyObservers();
 
-    if (this.saveTimeout) clearTimeout(this.saveTimeout);
+    if (this.saveTimeout) {
+      clearTimeout(this.saveTimeout);
+    }
 
-    this.saveTimeout = setTimeout(async () => {
-      await this.flushToDisk();
-    }, 1500);
+    this.saveTimeout = setTimeout(() => {
+      this.saveToDisk();
+    }, 3000);
   }
 
   /**
-   * Immediately writes unsaved buffer changes to the local disk via Tauri's fs plugin,
-   * checking first whether the file was modified externally.
+   * Checks for external disk modifications and writes the active buffer to disk.
    */
-  public async flushToDisk(): Promise<void> {
+  public async saveToDisk(): Promise<void> {
     if (this.saveTimeout) {
       clearTimeout(this.saveTimeout);
       this.saveTimeout = null;
@@ -108,32 +100,56 @@ export class NoteDocument {
     this.notifyObservers();
 
     try {
-      const { readTextFile, writeTextFile } = await import("@tauri-apps/plugin-fs");
-
-      const currentDiskContent = await readTextFile(this.filePath);
-      if (currentDiskContent !== this.lastDiskContent && this.content !== currentDiskContent) {
-        const overwrite = await new Promise<boolean>((resolve) => {
-          if (this.conflictHandler) {
-            this.conflictHandler(this.content, currentDiskContent, resolve);
-          } else {
-            resolve(window.confirm("File modified externally. Overwrite?"));
-          }
-        });
-
-        if (!overwrite) {
-          this.status = "unsaved";
-          this.notifyObservers();
+      const existsOnDisk = await WorkspaceManager.fileExists(this.filePath);
+      if (existsOnDisk && this.conflictHandler) {
+        const currentDiskContent = await WorkspaceManager.readFile(this.filePath);
+        if (
+          currentDiskContent !== this.lastSavedDiskContent &&
+          currentDiskContent !== this.content
+        ) {
+          this.conflictHandler(this.content, currentDiskContent, async (choice) => {
+            if (choice === "keep_local") {
+              await WorkspaceManager.writeFile(this.filePath, this.content);
+              this.lastSavedDiskContent = this.content;
+              this.status = "saved";
+              this.notifyObservers();
+            } else {
+              this.content = currentDiskContent;
+              this.lastSavedDiskContent = currentDiskContent;
+              this.status = "saved";
+              this.notifyObservers();
+            }
+          });
           return;
         }
       }
 
-      await writeTextFile(this.filePath, this.content);
-      this.lastDiskContent = this.content;
+      await WorkspaceManager.writeFile(this.filePath, this.content);
+      this.lastSavedDiskContent = this.content;
       this.status = "saved";
+      this.notifyObservers();
     } catch (err) {
-      console.error("Failed to save note:", err);
+      console.error("Failed to save note to disk:", err);
       this.status = "unsaved";
+      this.notifyObservers();
     }
-    this.notifyObservers();
+  }
+
+  /**
+   * Cancels any pending 3-second debounce timer and immediately flushes the buffer to disk.
+   */
+  public async flush(): Promise<void> {
+    if (this.saveTimeout) {
+      clearTimeout(this.saveTimeout);
+      this.saveTimeout = null;
+    }
+    if (this.status !== "saved") {
+      this.status = "saving";
+      this.notifyObservers();
+      await WorkspaceManager.writeFile(this.filePath, this.content);
+      this.lastSavedDiskContent = this.content;
+      this.status = "saved";
+      this.notifyObservers();
+    }
   }
 }

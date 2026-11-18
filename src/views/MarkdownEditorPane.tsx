@@ -64,7 +64,8 @@ const VideoExtension = Node.create({
       "video",
       mergeAttributes(HTMLAttributes, {
         controls: "true",
-        style: "max-width: 100%; max-height: 360px; border-radius: 4px; display: block; margin: 8px 0; background: #000;",
+        style:
+          "max-width: 100%; max-height: 360px; border-radius: 4px; display: block; margin: 8px 0; background: #000;",
       }),
     ];
   },
@@ -73,7 +74,9 @@ const VideoExtension = Node.create({
     return {
       markdown: {
         serialize(state: any, node: any) {
-          state.write(`<video src="${node.attrs.src || ""}" title="${node.attrs.title || ""}" controls></video>\n\n`);
+          state.write(
+            `<video src="${node.attrs.src || ""}" title="${node.attrs.title || ""}" controls></video>\n\n`
+          );
         },
         parse: {},
       },
@@ -85,7 +88,10 @@ const VideoExtension = Node.create({
  * Helper to parse hex (with optional 8-digit alpha) or rgb/rgba color strings
  * into a standard 6-digit hex string and 0-100 opacity percentage.
  */
-const parseColor = (colorStr: string | undefined | null, defaultHex: string): { hex: string; opacity: number } => {
+const parseColor = (
+  colorStr: string | undefined | null,
+  defaultHex: string
+): { hex: string; opacity: number } => {
   if (!colorStr) return { hex: defaultHex, opacity: 100 };
   if (colorStr.startsWith("#")) {
     if (colorStr.length === 9) {
@@ -112,6 +118,7 @@ const defaultSettings: AppSettings = {
   theme: "dark",
   useRadialMenu: false,
   showActionClarifier: true,
+  mediaReferenceMode: "split",
 };
 
 /**
@@ -139,7 +146,11 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
   const [activeHighlight, setActiveHighlight] = useState<string>("#ffeb3b");
   const [highlightOpacity, setHighlightOpacity] = useState<number>(100);
 
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; show: boolean }>({ x: 0, y: 0, show: false });
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; show: boolean }>({
+    x: 0,
+    y: 0,
+    show: false,
+  });
   const [actionClarifier, setActionClarifier] = useState<string | null>(null);
 
   const colorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -153,19 +164,22 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
   const isTxt = filePath.toLowerCase().endsWith(".txt");
 
   const isLight = settings.theme === "light";
-  const themeVars = settings.theme === "custom" ? {} : ({
-    "--bg-color": isLight ? "#ffffff" : "#1e1e1e",
-    "--text-color": isLight ? "#24292e" : "#d4d4d4",
-    "--toolbar-bg": isLight ? "#f3f3f3" : "#252526",
-    "--border-color": isLight ? "#d1d5da" : "#333333",
-    "--btn-bg": isLight ? "#e1e4e8" : "#2d2d2d",
-    "--btn-hover": isLight ? "#d1d5da" : "#444444",
-    "--btn-active": isLight ? "#0366d6" : "#0e639c",
-    "--btn-active-text": "#ffffff",
-    "--btn-text": isLight ? "#24292e" : "#cccccc",
-    "--editor-line-spacing": lineSpacing,
-    "--editor-font-size": fontSize,
-  } as React.CSSProperties);
+  const themeVars =
+    settings.theme === "custom"
+      ? {}
+      : ({
+          "--bg-color": isLight ? "#ffffff" : "#1e1e1e",
+          "--text-color": isLight ? "#24292e" : "#d4d4d4",
+          "--toolbar-bg": isLight ? "#f3f3f3" : "#252526",
+          "--border-color": isLight ? "#d1d5da" : "#333333",
+          "--btn-bg": isLight ? "#e1e4e8" : "#2d2d2d",
+          "--btn-hover": isLight ? "#d1d5da" : "#444444",
+          "--btn-active": isLight ? "#0366d6" : "#0e639c",
+          "--btn-active-text": "#ffffff",
+          "--btn-text": isLight ? "#24292e" : "#cccccc",
+          "--editor-line-spacing": lineSpacing,
+          "--editor-font-size": fontSize,
+        } as React.CSSProperties);
 
   /**
    * Executes a formatting command and optionally shows a bottom toast clarifier.
@@ -183,7 +197,25 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3, 4, 5, 6] },
-        link: { openOnClick: false },
+        link: {
+          openOnClick: false,
+          HTMLAttributes: {
+            class: "editor-deep-link",
+            style: "color: #4daafc; text-decoration: underline; cursor: pointer;",
+          },
+          isAllowedUri: (url, ctx) => {
+            if (
+              url.startsWith("./") ||
+              url.startsWith("../") ||
+              url.startsWith("/") ||
+              url.startsWith("#") ||
+              /^[a-zA-Z0-9_\-/]+\.[a-zA-Z0-9]+/.test(url)
+            ) {
+              return true;
+            }
+            return ctx.defaultValidate(url);
+          },
+        },
       }),
       Image,
       VideoExtension,
@@ -192,10 +224,33 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
       Highlight.configure({ multicolor: true }),
       Markdown.configure({
         html: true,
+        transformPastedText: true,
+        transformCopiedText: true,
       }),
     ],
     content: note.getContent(),
     editorProps: {
+      handlePaste: (view, event) => {
+        const text = event.clipboardData?.getData("text/plain")?.trim();
+        if (!text) return false;
+
+        // Convert pasted Markdown links [Label](./path/to/file.ext#anchor) into clickable link marks
+        const mdLinkMatch = text.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+        if (mdLinkMatch) {
+          event.preventDefault();
+          const [, label, href] = mdLinkMatch;
+          const { state, dispatch } = view;
+          const linkMark = state.schema.marks.link.create({ href });
+          const linkTextNode = state.schema.text(label, [linkMark]);
+          const spaceNode = state.schema.text(" ");
+          const tr = state.tr
+            .replaceSelectionWith(linkTextNode, false)
+            .insert(state.selection.from + label.length, spaceNode);
+          dispatch(tr);
+          return true;
+        }
+        return false;
+      },
       handleDOMEvents: {
         contextmenu: (_view, event) => {
           event.preventDefault();
@@ -236,7 +291,10 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
       else if (editor.isActive("codeBlock")) setActiveFormatLabel("Code Block");
       else setActiveFormatLabel("Paragraph");
 
-      const parsedColor = parseColor(editor.getAttributes("textStyle").color, isLight ? "#000000" : "#ffffff");
+      const parsedColor = parseColor(
+        editor.getAttributes("textStyle").color,
+        isLight ? "#000000" : "#ffffff"
+      );
       setActiveColor(parsedColor.hex);
 
       const parsedHighlight = parseColor(editor.getAttributes("highlight").color, "#ffeb3b");
@@ -263,7 +321,11 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
         setContent(updatedContent);
         setStatus(updatedStatus);
 
-        if (!isInternalUpdate.current && editor && editor.storage.markdown.getMarkdown() !== updatedContent) {
+        if (
+          !isInternalUpdate.current &&
+          editor &&
+          editor.storage.markdown.getMarkdown() !== updatedContent
+        ) {
           editor.commands.setContent(updatedContent);
         }
       },
@@ -280,7 +342,11 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
       runAction("Paragraph", () => editor.chain().focus().setParagraph().run());
     } else {
       runAction(`Heading ${val}`, () =>
-        editor.chain().focus().toggleHeading({ level: parseInt(val, 10) as 1 | 2 | 3 | 4 | 5 | 6 }).run()
+        editor
+          .chain()
+          .focus()
+          .toggleHeading({ level: parseInt(val, 10) as 1 | 2 | 3 | 4 | 5 | 6 })
+          .run()
       );
     }
   };
@@ -295,9 +361,13 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
       if (opacity === 0) {
         runAction("Cleared Highlight", () => editor.chain().focus().unsetHighlight().run());
       } else {
-        const alphaHex = Math.round((opacity / 100) * 255).toString(16).padStart(2, "0");
+        const alphaHex = Math.round((opacity / 100) * 255)
+          .toString(16)
+          .padStart(2, "0");
         const finalColor = opacity === 100 ? hex : `${hex}${alphaHex}`;
-        runAction("Highlight Text", () => editor.chain().focus().setHighlight({ color: finalColor }).run());
+        runAction("Highlight Text", () =>
+          editor.chain().focus().setHighlight({ color: finalColor }).run()
+        );
       }
     }, 250);
   };
@@ -311,7 +381,18 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%", minWidth: 0, overflow: "hidden", boxSizing: "border-box", ...themeVars }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        width: "100%",
+        minWidth: 0,
+        overflow: "hidden",
+        boxSizing: "border-box",
+        ...themeVars,
+      }}
+    >
       <EditorStyles />
 
       {/* Action Clarifier Toast Popup */}
@@ -368,7 +449,11 @@ export const MarkdownEditorPane: React.FC<MarkdownEditorPaneProps> = ({
               const target = event.target as FileReader;
               if (target?.result) {
                 runAction("Image Added", () =>
-                  editor.chain().focus().setImage({ src: target.result as string, alt: file.name }).run()
+                  editor
+                    .chain()
+                    .focus()
+                    .setImage({ src: target.result as string, alt: file.name })
+                    .run()
                 );
               }
             };
