@@ -1,3 +1,4 @@
+// src/models/NoteDocument.ts
 import { WorkspaceManager } from "../services/WorkspaceManager";
 
 export type SaveStatus = "saved" | "saving" | "unsaved";
@@ -9,7 +10,7 @@ export interface NoteObserver {
 export type ConflictHandler = (
   localContent: string,
   diskContent: string,
-  resolve: (choice: "keep_local" | "use_disk") => void
+  resolve: (overwrite: boolean) => void
 ) => void;
 
 /**
@@ -67,9 +68,6 @@ export class NoteDocument {
     }
   }
 
-  /**
-   * Updates the active note buffer and schedules a non-blocking auto-save after 3 seconds of inactivity.
-   */
   public updateContent(newContent: string): void {
     if (newContent === this.content) return;
     this.content = newContent;
@@ -85,9 +83,6 @@ export class NoteDocument {
     }, 3000);
   }
 
-  /**
-   * Checks for external disk modifications and writes the active buffer to disk.
-   */
   public async saveToDisk(): Promise<void> {
     if (this.saveTimeout) {
       clearTimeout(this.saveTimeout);
@@ -107,8 +102,8 @@ export class NoteDocument {
           currentDiskContent !== this.lastSavedDiskContent &&
           currentDiskContent !== this.content
         ) {
-          this.conflictHandler(this.content, currentDiskContent, async (choice) => {
-            if (choice === "keep_local") {
+          this.conflictHandler(this.content, currentDiskContent, async (overwrite: boolean) => {
+            if (overwrite) {
               await WorkspaceManager.writeFile(this.filePath, this.content);
               this.lastSavedDiskContent = this.content;
               this.status = "saved";
@@ -135,21 +130,17 @@ export class NoteDocument {
     }
   }
 
-  /**
-   * Cancels any pending 3-second debounce timer and immediately flushes the buffer to disk.
-   */
-  public async flush(): Promise<void> {
+  public async flushToDisk(): Promise<void> {
     if (this.saveTimeout) {
       clearTimeout(this.saveTimeout);
       this.saveTimeout = null;
     }
     if (this.status !== "saved") {
-      this.status = "saving";
-      this.notifyObservers();
-      await WorkspaceManager.writeFile(this.filePath, this.content);
-      this.lastSavedDiskContent = this.content;
-      this.status = "saved";
-      this.notifyObservers();
+      await this.saveToDisk();
     }
+  }
+
+  public async flush(): Promise<void> {
+    await this.flushToDisk();
   }
 }
